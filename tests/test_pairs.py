@@ -32,7 +32,8 @@ def test_make_pairs_writes_trainer_dataset(tmp_path: Path, make_clip: Callable[.
         "long_w1_d1.mp4",
     }
     for row in rows:
-        target, reference = list(iter_frames(Path(row["video"]))), list(iter_frames(Path(row["reference_video"])))
+        assert not Path(row["video"]).is_absolute()
+        target, reference = list(iter_frames(out / row["video"])), list(iter_frames(out / row["reference_video"]))
         assert len(target) == len(reference) == 9
         assert target[0].shape == reference[0].shape == (64, 64, 3)
     assert len((out / "degradations.jsonl").read_text().splitlines()) == 4
@@ -43,10 +44,12 @@ def test_make_pairs_is_reproducible(tmp_path: Path, make_clip: Callable[..., Pat
     clean = tmp_path / "clean"
     clean.mkdir()
     make_clip(clean / "clip.mp4", num_frames=9)
+    make_clip(clean / "other.mp4", num_frames=9)
     make_pairs(clean, tmp_path / "a", replace(SMALL, seed=5))
-    make_pairs(clean, tmp_path / "b", replace(SMALL, seed=5))
-    params = [(tmp_path / d / "degradations.jsonl").read_text().splitlines() for d in "ab"]
-    assert [json.loads(r)["crf"] for r in params[0]] == [json.loads(r)["crf"] for r in params[1]]
+    make_pairs(clean, tmp_path / "b", replace(SMALL, seed=5), workers=2)
+    logs = [(tmp_path / d / "degradations.jsonl").read_text() for d in "ab"]
+    assert logs[0] == logs[1]
+    assert len(logs[0].splitlines()) == 2
 
 
 def test_make_pairs_needs_clips(tmp_path: Path) -> None:

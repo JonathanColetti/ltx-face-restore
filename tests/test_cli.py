@@ -13,7 +13,7 @@ def test_make_pairs_command(tmp_path: Path, make_clip: Callable[..., Path]) -> N
     make_clip(tmp_path / "clean" / "clip.mp4", num_frames=9)
     main(["make-pairs", str(tmp_path / "clean"), str(tmp_path / "out"), "--size", "64", "--num-frames", "9"])
     [row] = [json.loads(line) for line in (tmp_path / "out" / "dataset.jsonl").read_text().splitlines()]
-    assert Path(row["reference_video"]).exists()
+    assert (tmp_path / "out" / row["reference_video"]).exists()
 
 
 @pytest.mark.ffmpeg

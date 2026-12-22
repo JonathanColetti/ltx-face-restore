@@ -5,7 +5,7 @@ window becomes a clean target clip plus `copies` degraded reference clips:
 
     <output>/clean/<clip>_w<i>.mp4
     <output>/reference/<clip>_w<i>_d<k>.mp4
-    <output>/dataset.jsonl        {"video", "reference_video", "caption"} per pair
+    <output>/dataset.jsonl        {"video", "reference_video", "caption"} per pair, paths relative to <output>
     <output>/degradations.jsonl   the parameters used for each reference clip
 
 `dataset.jsonl` uses the columns the LTX-2 trainer's `scripts/preprocess.py` reads.
@@ -14,6 +14,7 @@ window becomes a clean target clip plus `copies` degraded reference clips:
 import json
 import logging
 from collections.abc import Mapping
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -52,43 +53,54 @@ class PairsConfig:
             raise ValueError(f"copies must be at least 1, got {self.copies}")
 
 
-def make_pairs(input_dir: Path, output_dir: Path, config: PairsConfig) -> int:
-    """Write the dataset described in the module docstring. Returns the number of pairs."""
+def _pairs_for_clip(
+    clip: Path, index: int, output_dir: Path, config: PairsConfig
+) -> tuple[list[dict[str, str]], list[dict[str, object]]]:
+    """Pairs for one clip. Its random stream is seeded by (seed, clip index), so results do not depend on workers."""
+    rng = np.random.default_rng([config.seed, index])
+    fps = (video_fps(clip) if clip.is_file() else None) or config.fps
+    caption = config.captions.get(clip.name, config.caption)
+    frames = (to_square(frame, config.size) for frame in iter_frames(clip))
+    rows: list[dict[str, str]] = []
+    params_log: list[dict[str, object]] = []
+    for window_index, window in enumerate(windows(frames, config.num_frames)):
+        name = f"{clip.stem}_w{window_index}"
+        target = Path("clean") / f"{name}.mp4"
+        write_video(output_dir / target, window, fps, crf=config.target_crf)
+        for copy in range(config.copies):
+            params = sample_params(rng, config.ranges)
+            reference = Path("reference") / f"{name}_d{copy}.mp4"
+            write_video(output_dir / reference, degrade_frames(window, params, rng), fps, crf=params.crf)
+            rows.append({"video": str(target), "reference_video": str(reference), "caption": caption})
+            params_log.append({"reference_video": str(reference), **params.to_dict()})
+    if not rows:
+        logger.warning("%s: skipped, shorter than %d frames", clip.name, config.num_frames)
+    return rows, params_log
+
+
+def make_pairs(input_dir: Path, output_dir: Path, config: PairsConfig, workers: int = 1) -> int:
+    """Write the dataset described in the module docstring. Returns the number of pairs.
+
+    Paths in `dataset.jsonl` are relative to `output_dir`, which the trainer resolves from the file's folder.
+    """
     clips = find_clips(input_dir)
     if not clips:
         raise FileNotFoundError(f"no videos or frame folders found in {input_dir}")
-
-    rng = np.random.default_rng(config.seed)
     output_dir.mkdir(parents=True, exist_ok=True)
+    jobs = [(clip, index, output_dir, config) for index, clip in enumerate(clips)]
+    if workers > 1:
+        with ProcessPoolExecutor(workers) as pool:
+            results = list(pool.map(_pairs_for_clip, *zip(*jobs, strict=True), chunksize=4))
+    else:
+        results = [_pairs_for_clip(*job) for job in jobs]
     pairs = 0
     with (
         (output_dir / "dataset.jsonl").open("w") as dataset,
         (output_dir / "degradations.jsonl").open("w") as log,
     ):
-        for clip in clips:
-            fps = (video_fps(clip) if clip.is_file() else None) or config.fps
-            caption = config.captions.get(clip.name, config.caption)
-            frames = (to_square(frame, config.size) for frame in iter_frames(clip))
-            clip_windows = 0
-            for index, window in enumerate(windows(frames, config.num_frames)):
-                name = f"{clip.stem}_w{index}"
-                target = output_dir / "clean" / f"{name}.mp4"
-                write_video(target, window, fps, crf=config.target_crf)
-                for copy in range(config.copies):
-                    params = sample_params(rng, config.ranges)
-                    reference = output_dir / "reference" / f"{name}_d{copy}.mp4"
-                    write_video(reference, degrade_frames(window, params, rng), fps, crf=params.crf)
-                    row = {
-                        "video": str(target.resolve()),
-                        "reference_video": str(reference.resolve()),
-                        "caption": caption,
-                    }
-                    dataset.write(json.dumps(row) + "\n")
-                    log.write(json.dumps({"reference_video": row["reference_video"], **params.to_dict()}) + "\n")
-                    pairs += 1
-                clip_windows += 1
-            if clip_windows:
-                logger.info("%s: %d windows x %d copies", clip.name, clip_windows, config.copies)
-            else:
-                logger.warning("%s: skipped, shorter than %d frames", clip.name, config.num_frames)
+        for rows, params_log in results:
+            dataset.writelines(json.dumps(row) + "\n" for row in rows)
+            log.writelines(json.dumps(entry) + "\n" for entry in params_log)
+            pairs += len(rows)
+    logger.info("%d pairs from %d clips", pairs, len(clips))
     return pairs

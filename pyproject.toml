@@ -61,6 +61,11 @@ strict = true
 python_version = "3.11"
 warn_unreachable = true
 
+# GPU-only dependencies of scripts/evaluate.py, installed in the LTX-2 workspace rather than here.
+[[tool.mypy.overrides]]
+module = ["lpips", "skimage.*", "torch", "ltx_core.*", "ltx_pipelines.*"]
+ignore_missing_imports = true
+
 # Lint rules follow Lightricks/LTX-2, the upstream trainer this repo targets.
 [tool.ruff]
 target-version = "py311"

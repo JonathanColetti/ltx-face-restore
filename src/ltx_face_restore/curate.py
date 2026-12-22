@@ -233,6 +233,31 @@ def write_credits(path: Path, sources: list[SourceInfo]) -> None:
     path.write_text("\n".join(lines) + "\n")
 
 
+def curate_video(
+    video: Path,
+    output_dir: Path,
+    detector: FaceDetector,
+    config: CurateConfig,
+    license_override: str | None = None,
+) -> tuple[SourceInfo | None, list[dict[str, object]]]:
+    """Clips from one video, written to `output_dir/clips`. Returns the source and one manifest row per clip."""
+    source = load_source_info(video, license_override)
+    if source is None:
+        logger.warning("%s: skipped, license is not CC BY", video.name)
+        return None, []
+    clips_dir = output_dir / "clips"
+    clips_dir.mkdir(parents=True, exist_ok=True)
+    samples, cuts, count, shape = scan(iter_frames(video), detector, config)
+    windows = select_windows(samples, cuts, count, shape, config)
+    paths = extract_windows(video, windows, clips_dir, video.stem, config)
+    rows: list[dict[str, object]] = [
+        {"clip": str(path.relative_to(output_dir)), "source": asdict(source), **asdict(window)}
+        for window, path in zip(windows, paths, strict=True)
+    ]
+    logger.info("%s: %d clips from %d frames, %d scene cuts", video.name, len(rows), count, len(cuts))
+    return source, rows
+
+
 def curate(
     sources_dir: Path,
     output_dir: Path,
@@ -244,25 +269,16 @@ def curate(
     videos = sorted(p for p in sources_dir.iterdir() if p.is_file() and p.suffix.lower() in VIDEO_SUFFIXES)
     if not videos:
         raise FileNotFoundError(f"no videos found in {sources_dir}")
-    clips_dir = output_dir / "clips"
-    clips_dir.mkdir(parents=True, exist_ok=True)
+    output_dir.mkdir(parents=True, exist_ok=True)
     credited: list[SourceInfo] = []
     total = 0
     with (output_dir / "manifest.jsonl").open("w") as manifest:
         for video in videos:
-            source = load_source_info(video, license_override)
-            if source is None:
-                logger.warning("%s: skipped, license is not CC BY", video.name)
-                continue
-            samples, cuts, count, shape = scan(iter_frames(video), detector, config)
-            windows = select_windows(samples, cuts, count, shape, config)
-            paths = extract_windows(video, windows, clips_dir, video.stem, config)
-            for window, path in zip(windows, paths, strict=True):
-                row = {"clip": str(path.relative_to(output_dir)), "source": asdict(source), **asdict(window)}
+            source, rows = curate_video(video, output_dir, detector, config, license_override)
+            for row in rows:
                 manifest.write(json.dumps(row) + "\n")
-            if paths:
+            if source and rows:
                 credited.append(source)
-            total += len(paths)
-            logger.info("%s: %d clips from %d frames, %d scene cuts", video.name, len(paths), count, len(cuts))
+            total += len(rows)
     write_credits(output_dir / "CREDITS.md", credited)
     return total

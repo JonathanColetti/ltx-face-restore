@@ -46,6 +46,7 @@ def _build_parser() -> argparse.ArgumentParser:
     pairs.add_argument("--copies", type=int, default=1, help="degraded versions of each window")
     pairs.add_argument("--caption", default=DEFAULT_CAPTION, help="caption for every pair")
     pairs.add_argument("--captions", type=Path, help="JSON mapping clip names to captions, overrides --caption")
+    pairs.add_argument("--workers", type=int, default=1, help="processes; results do not depend on this")
     _add_shape_args(pairs)
 
     preview = commands.add_parser("preview", help="write a side-by-side clean | degraded video of one clip")
@@ -78,7 +79,7 @@ def _make_pairs(args: argparse.Namespace) -> None:
         caption=args.caption,
         captions=captions,
     )
-    count = make_pairs(args.input_dir, args.output_dir, config)
+    count = make_pairs(args.input_dir, args.output_dir, config, workers=args.workers)
     logger.info("wrote %d pairs to %s", count, args.output_dir / "dataset.jsonl")
 
 

@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# Train the face restore IC-LoRA on one 80 GB GPU from the released dataset, then upload the run.
+#
+#   DATASET_REPO=user/ltx-face-restore-pairs OUTPUT_REPO=user/ltx-face-restore-ic-lora scripts/train_on_gpu.sh
+#
+# Needs a Hugging Face login with access to Lightricks/LTX-2.5. Everything needed to repeat the run
+# lands in $WORK/logs and is uploaded with the checkpoints: resolved config, trainer commit and
+# uv.lock, package versions, model and dataset revisions, GPU info, and the full stdout of every step.
+set -euo pipefail
+
+: "${DATASET_REPO:?set DATASET_REPO}" "${OUTPUT_REPO:?set OUTPUT_REPO}"
+LTX_COMMIT=${LTX_COMMIT:-c3a7efb18256cba2d76cc32f5b47811d7c9ad642}
+MODEL_REPO=Lightricks/LTX-2.5
+MODEL_FILES=(
+  diffusion_models/ltx-2.5-22b-dev-transformer-bf16.safetensors
+  diffusion_models/ltx-2.5-22b-distilled-transformer-bf16.safetensors
+  vae/ltx-2.5-video-vae-bf16.safetensors
+  vae/ltx-2.5-audio-vae-bf16.safetensors
+  latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors
+  text_encoders/gemma4-12b-with-proj-ltx-2.5-bf16.safetensors
+)
+BASELINE_REPO=Lightricks/LTX-2.5-22b-IC-LoRA-Restore
+BASELINE_FILE=ltx-2.5-22b-ic-lora-restore-1.0.safetensors
+export WORK=${WORK:-/workspace/run}
+export MODELS=$WORK/models DATA=$WORK/data
+LOGS=$WORK/logs
+REPO_DIR=$(cd "$(dirname "$0")/.." && pwd)
+mkdir -p "$MODELS" "$DATA" "$LOGS"
+exec > >(tee -a "$LOGS/train_on_gpu.log") 2>&1
+step() { echo "=== $(date -u +%FT%TZ) $*"; }
+upload() {
+  status=$?
+  step "upload to $OUTPUT_REPO (exit status $status)"
+  hf repos create "$OUTPUT_REPO" --private --exist-ok
+  if [ -d "$WORK/outputs" ]; then
+    hf upload "$OUTPUT_REPO" "$WORK/outputs" . --exclude "*state.pt" --commit-message "Training run outputs"
+  fi
+  hf upload "$OUTPUT_REPO" "$LOGS" logs --commit-message "Training run logs"
+}
+trap upload EXIT
+
+step "trainer at $LTX_COMMIT"
+[ -d "$WORK/LTX-2" ] || git clone --quiet https://github.com/Lightricks/LTX-2.git "$WORK/LTX-2"
+git -C "$WORK/LTX-2" checkout --quiet "$LTX_COMMIT"
+(cd "$WORK/LTX-2" && uv sync --quiet)
+
+step "models from $MODEL_REPO"
+hf download "$MODEL_REPO" "${MODEL_FILES[@]}" --local-dir "$MODELS" --quiet
+step "dataset $DATASET_REPO"
+hf download "$DATASET_REPO" --repo-type dataset --local-dir "$DATA" --quiet
+
+step "config"
+mapfile -t VAL < <(head -n 4 "$DATA/pairs/val/dataset.jsonl" | python3 -c \
+  'import json, sys, pathlib; [print(pathlib.Path(json.loads(l)["reference_video"]).name) for l in sys.stdin]')
+export VAL_0=${VAL[0]} VAL_1=${VAL[1]:-${VAL[0]}} VAL_2=${VAL[2]:-${VAL[0]}} VAL_3=${VAL[3]:-${VAL[0]}}
+envsubst < "$REPO_DIR/configs/face_restore_ic_lora.yaml" > "$LOGS/config.yaml"
+if [ -n "${STEPS:-}" ]; then sed -i "s/^  steps: .*/  steps: $STEPS/" "$LOGS/config.yaml"; fi
+
+step "environment"
+{
+  echo "date: $(date -u +%FT%TZ)"
+  echo "ltx_face_restore_commit: $(git -C "$REPO_DIR" rev-parse HEAD 2>/dev/null || echo unknown)"
+  echo "ltx_trainer_commit: $LTX_COMMIT"
+  python3 - "$MODEL_REPO" "$DATASET_REPO" <<'PY'
+import sys
+from huggingface_hub import HfApi
+api = HfApi()
+print("model_revision:", api.model_info(sys.argv[1]).sha)
+print("dataset_revision:", api.dataset_info(sys.argv[2]).sha)
+PY
+  nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader
+} > "$LOGS/env.txt"
+cp "$WORK/LTX-2/uv.lock" "$LOGS/ltx-trainer-uv.lock"
+(cd "$WORK/LTX-2" && uv pip freeze) > "$LOGS/pip-freeze.txt"
+cat "$LOGS/env.txt"
+
+cd "$WORK/LTX-2/packages/ltx-trainer"
+step "preprocess"
+uv run python scripts/preprocess.py "$LOGS/config.yaml" 2>&1 | tee "$LOGS/preprocess.log"
+step "train"
+WANDB_MODE=offline WANDB_DIR=$WORK/outputs uv run python scripts/train.py "$LOGS/config.yaml" 2>&1 | tee "$LOGS/train.log"
+nvidia-smi > "$LOGS/nvidia-smi-after.txt"
+
+step "evaluate on the test split"
+RUN=$WORK/outputs/face_restore_ic_lora
+METHODS=()
+for ckpt in "$RUN"/checkpoints/step_*; do
+  n=$((10#${ckpt##*step_}))
+  if (( n % 1500 == 0 )); then METHODS+=(--method "ours-step$n=$ckpt/weights.safetensors"); fi
+done
+if hf download "$BASELINE_REPO" "$BASELINE_FILE" --local-dir "$MODELS/baselines" --quiet; then
+  METHODS+=(--method "lightricks-restore=$MODELS/baselines/$BASELINE_FILE")
+else
+  echo "no access to $BASELINE_REPO, skipping that baseline"
+fi
+uv run --with lpips --with scikit-image --with opencv-python-headless python "$REPO_DIR/scripts/evaluate.py" \
+  --pairs "$DATA/pairs/test" --models "$MODELS" --output "$RUN/eval" --seed 0 "${METHODS[@]}" \
+  2>&1 | tee "$LOGS/evaluate.log"
+
+step "done"
