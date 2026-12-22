@@ -45,8 +45,8 @@ parameters drawn for every reference clip.
 Upload, private by default:
 
 ```bash
-hf repos create <user>/ltx-face-restore-pairs --repo-type dataset --private
-hf upload-large-folder <user>/ltx-face-restore-pairs data/release --repo-type dataset
+hf repos create <user>/ltx-face-restore-pairs --repo-type dataset --private --exist-ok
+hf upload <user>/ltx-face-restore-pairs data/release . --repo-type dataset  # huggingface_hub >= 2: large folders are split into several commits
 ```
 
 ## 3. Train and evaluate (one 80 GB GPU)
