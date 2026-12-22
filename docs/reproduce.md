@@ -29,10 +29,14 @@ check.
 ## 2. Filter, split and build pairs
 
 ```bash
+# Zero-shot CLIP realness (drops cartoons, game footage, posters, young children) and colourfulness, CPU only
+uv run --no-project --with open_clip_torch --with opencv-python-headless \
+    --with torch --index https://download.pytorch.org/whl/cpu python scripts/score_realness.py data/build
 uv run python scripts/finalize_dataset.py data/build data/release --workers 16
 ```
 
-Defaults: face sharpness >= 60, non-rigid motion >= 5 (drops slideshows), crop >= 512 px, at most 15 clips per
+Defaults: CLIP probability of "a photo of a real person" >= 0.5, colourfulness >= 5 (drops black and white),
+face sharpness >= 60, non-rigid motion >= 5 (drops slideshows), crop >= 512 px, at most 15 clips per
 channel, 4% of channels to test and 2% to validation (by SHA-256 of the channel name), 2 degraded copies of each
 training clip. Degradation seeds are 0, 1 and 2 for train, val and test, and every clip's random stream is seeded by
 `(seed, clip index)`, so the pairs are identical for any number of workers. `degradations.jsonl` lists the

@@ -201,7 +201,12 @@ class Pipeline:
             self.blocked[video_id] += 1
             if self.blocked[video_id] > BLOCKED_RETRIES:
                 return False
-            self.pause_until = max(self.pause_until, time.time() + self.backoff)
+            now = time.time()
+            if now < self.pause_until:
+                # Downloads that were already in flight when the first check hit: one pause covers them all.
+                logger.warning("bot check on %s during a pause, retrying after it", video_id)
+                return True
+            self.pause_until = now + self.backoff
             logger.warning("bot check on %s: pausing downloads for %.0f s", video_id, self.backoff)
             self.backoff = min(self.backoff * 2, MAX_BACKOFF)
         return True

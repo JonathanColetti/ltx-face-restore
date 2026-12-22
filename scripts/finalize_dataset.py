@@ -5,7 +5,8 @@
 Steps, all deterministic for a given build:
 
 1. Score every curated clip for non-rigid motion (`ltx_face_restore.quality`), cached in `motion.jsonl`.
-2. Keep clips with sharpness >= --min-sharpness and motion >= --min-motion; at most
+2. Keep clips that CLIP scores as a real person (`score_realness.py`, run first), with sharpness >=
+   --min-sharpness and motion >= --min-motion; at most
    --max-clips-per-channel per channel, the sharpest first.
 3. Split by channel, so no person is in two splits: a channel goes to test or val when
    sha256(channel) mod 100 falls below --test-percent or the next --val-percent.
@@ -71,12 +72,30 @@ def split_of(channel: str, test_percent: int, val_percent: int) -> str:
     return "train"
 
 
-def select(clips: list[Row], motion: dict[str, float], args: argparse.Namespace) -> tuple[list[Row], Counter[str]]:
+def load_realness(build: Path, required: bool) -> dict[str, Row]:
+    """Per-clip CLIP realness and colourfulness from scripts/score_realness.py."""
+    path = build / "realness.jsonl"
+    if not path.exists():
+        if required:
+            raise FileNotFoundError(f"{path} missing: run scripts/score_realness.py first, or pass --min-realness 0")
+        return {}
+    rows = map(json.loads, path.read_text().splitlines())
+    return {row["clip"]: {"realness": row["real"], "colourfulness": row["colourfulness"]} for row in rows}
+
+
+def select(
+    clips: list[Row], motion: dict[str, float], realness: dict[str, Row], args: argparse.Namespace
+) -> tuple[list[Row], Counter[str]]:
     reasons: Counter[str] = Counter()
     passed: dict[str, list[Row]] = defaultdict(list)
     for row in clips:
-        clip = {**row, "motion": motion[str(row["clip"])]}
-        if float(clip["sharpness"]) < args.min_sharpness:
+        scores = realness.get(str(row["clip"]), {"realness": None, "colourfulness": None})
+        clip = {**row, "motion": motion[str(row["clip"])], **scores}
+        if args.min_realness > 0 and (clip["realness"] is None or float(clip["realness"]) < args.min_realness):
+            reasons["not a real person"] += 1
+        elif clip["colourfulness"] is not None and float(clip["colourfulness"]) < args.min_colourfulness:
+            reasons["black and white"] += 1
+        elif float(clip["sharpness"]) < args.min_sharpness:
             reasons["soft"] += 1
         elif float(clip["motion"]) < args.min_motion:
             reasons["static"] += 1
@@ -167,6 +186,9 @@ def write_card(release: Path, stats: Row, args: argparse.Namespace) -> None:
         "   within one scene; at most 5 per video (`ltx_face_restore.curate`).",
         f"3. Keep clips with face sharpness >= {args.min_sharpness}, non-rigid motion >= {args.min_motion}",
         f"   (drops slideshows of still photos) and at most {args.max_clips_per_channel} per channel.",
+        f"   Drop clips that zero-shot CLIP (ViT-B-32, LAION-2B) scores below {args.min_realness} as",
+        "   'a photo of a real person': cartoons, anime, game footage, posters and apparent young children",
+        f"   (`scripts/score_realness.py`), and black and white clips (colourfulness below {args.min_colourfulness}).",
         "4. Degrade each clean clip with one set of blur, resize, noise, JPEG and H.264 settings per clip",
         "   (`ltx_face_restore.degrade`).",
         "",
@@ -175,6 +197,10 @@ def write_card(release: Path, stats: Row, args: argparse.Namespace) -> None:
         "These are real people. Do not use this dataset to identify people or to make deepfakes. If you",
         "appear in a clip and want it removed, open an issue on the GitHub repository and it will be",
         "removed from the next version.",
+        "",
+        "Clips of apparent children are excluded: they cannot consent, and the source videos were posted by",
+        "adults. The filter is a zero-shot CLIP score, so it reliably drops babies and young children but",
+        "cannot tell a teenager from a young adult. The model was not trained or evaluated on children's faces.",
         "",
     ]
     (release / "README.md").write_text("\n".join(lines))
@@ -187,6 +213,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--min-sharpness", type=float, default=60.0)
     parser.add_argument("--min-motion", type=float, default=5.0)
     parser.add_argument("--min-side", type=int, default=512)
+    parser.add_argument("--min-realness", type=float, default=0.5, help="CLIP probability of a real person")
+    parser.add_argument("--min-colourfulness", type=float, default=5.0, help="below this a clip is black and white")
     parser.add_argument("--max-clips-per-channel", type=int, default=15)
     parser.add_argument("--test-percent", type=int, default=4)
     parser.add_argument("--val-percent", type=int, default=2)
@@ -207,7 +235,8 @@ def main() -> None:
     build: Path = args.build
     clips = [json.loads(line) for line in (build / "curated" / "manifest.jsonl").read_text().splitlines()]
     motion = score_motion(build, clips, args.workers)
-    kept, reasons = select(clips, motion, args)
+    realness = load_realness(build, required=args.min_realness > 0)
+    kept, reasons = select(clips, motion, realness, args)
     logger.info("kept %d of %d clips; dropped %s", len(kept), len(clips), dict(reasons))
 
     staging = release / "staging"
@@ -264,7 +293,14 @@ def main() -> None:
         "train_copies": args.train_copies,
     }
     (release / "stats.json").write_text(json.dumps(stats, indent=2))
-    for name in ("curate_config.json", "status.jsonl", "build.log", "motion.jsonl"):
+    for name in (
+        "curate_config.json",
+        "status.jsonl",
+        "build.log",
+        "motion.jsonl",
+        "realness.jsonl",
+        "realness_config.json",
+    ):
         if (build / name).exists():
             shutil.copy2(build / name, release / "logs" / name)
     if (build / "runs").exists():
