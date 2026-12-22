@@ -14,9 +14,63 @@
 </p>
 
 > [!NOTE]
-> **Work in progress.** The first dataset build and training run are under way. Results, weights and a ComfyUI
-> workflow will land here when they finish. Every command, seed and log needed to rebuild them is in
-> [docs/reproduce.md](docs/reproduce.md).
+> **First run done.** The dataset (1,923 CC BY clips) and the LoRA are trained, evaluated and stored in private
+> Hugging Face repos. A ComfyUI workflow and a public release are next. Every command, seed and log needed to
+> rebuild them is in [docs/reproduce.md](docs/reproduce.md).
+
+## Results
+
+Evaluated on 40 clips from the held-out test split (12 YouTube channels that never appear in training), each
+degraded once with seed 0. 512x512, 49 frames, distilled LTX-2.5, 8 denoising steps, one A100 80 GB.
+
+| Method | PSNR ↑ | SSIM ↑ | LPIPS ↓ | Identity ↑ | Flicker ↓ |
+| --- | --- | --- | --- | --- | --- |
+| Degraded input | 29.28 | 0.836 | 0.275 | 0.924 | 3.57 |
+| [Lightricks Restore IC-LoRA](https://huggingface.co/Lightricks/LTX-2.5-22b-IC-LoRA-Restore) | 26.67 | 0.846 | 0.144 | 0.902 | 3.09 |
+| **Ours, step 1500** | 29.50 | **0.878** | 0.129 | **0.930** | **2.76** |
+| **Ours, step 3000** | **29.57** | **0.878** | **0.113** | 0.929 | 2.78 |
+
+- **LPIPS** (perceptual distance to the clean clip) drops by 59% from the input, and is 21% lower than Restore.
+- **Identity** is SFace cosine similarity to the clean face. Ours keeps it at or slightly above the input, while
+  Restore lowers it, as its model card warns ("faces can read slightly beautified").
+- **PSNR** barely moves: a generative model invents plausible detail rather than the exact pixels, and PSNR
+  penalises that. Restore's drop in PSNR comes mostly from shifting colour and contrast, since it was trained to
+  colourise black and white archive film.
+- **Flicker** is the mean difference between frame-to-frame changes in the output and in the clean clip.
+
+Restore was built for a different job (archive film), so this shows ours is better at modern compressed face
+video, not better in general. Per-clip scores, the resolved config and the environment are in
+[results/first-run](results/first-run).
+
+![Test clips: degraded input, Lightricks Restore, ours (step 3000), original](docs/images/test-comparison.jpg)
+
+*Held-out test clips, middle frame. Columns: degraded input, Lightricks Restore, ours at step 3000, original.
+Ours keeps the original colour and recovers glasses, beard and eyes; under the heaviest damage (top row) it can get
+fine expression details such as the mouth shape wrong. Sources, CC BY: "FRENCH MUSLIM FOOTBALLER REFUSES TO HOLD
+ALCOHOL" by Smile 2 Jannah (youtube.com/watch?v=3nJexBvb5UY) and "Tamil speaking countries in world! | ThamizhQ"
+by WHY (youtube.com/watch?v=7UQMqOkGD8M).*
+
+![Validation clip at step 0 and step 2000](docs/images/validation-progress.jpg)
+
+*Validation clip during training. Columns: degraded input, step 0, step 2000, original. Source, CC BY: "Why Is
+Pyrocynical Wearing Makeup?" by Cold Ones Clips (youtube.com/watch?v=1rxyrZUtm_g).*
+
+### Compared with VFHQ
+
+VFHQ is non-commercial, so no model was trained on it here and there is no head-to-head number. What can be
+compared is the data: this dataset uses the same kind of filters (scene cuts, face size, sharpness, one dominant
+face) and has the same crop resolution (median 994 px against VFHQ's 700 to 1000 px), with about a ninth of the
+clips (1,923 against 16,827) and a licence that allows the weights to be released. That was enough to beat the
+official general-purpose Restore LoRA on faces after 3,000 steps.
+
+### Training run
+
+| | |
+| --- | --- |
+| Data | 1,800 train clips x 2 degraded copies, 62 val, 61 test, split by channel |
+| Recipe | LoRA rank 128, alpha 128, AdamW lr 1e-4 cosine, batch 1, 3,000 steps, seed 42, 512x512x49 |
+| Hardware | 1x A100 SXM4 80 GB on vast.ai, about 3 s per step; 3.8 h for preprocessing, training and validation, 2.8 h evaluation |
+| Cost | about $6 for the GPU run, about $23 on vast.ai for the whole project including data building and smoke tests |
 
 ## Why
 
@@ -193,10 +247,12 @@ when the person ticked the dataset box on their release form.
 - [x] LTX-2.5 IC-LoRA training config
 - [x] License-checked face curation for raw footage
 - [x] Dataset build, quality filters and channel-level splits (`scripts/`)
-- [ ] First training run and validation videos
-- [ ] Evaluation against Lightricks' Restore IC-LoRA and the degraded input: PSNR, SSIM, LPIPS, SFace identity
+- [x] First training run and validation videos
+- [x] Evaluation against Lightricks' Restore IC-LoRA and the degraded input: PSNR, SSIM, LPIPS, SFace identity
       similarity and temporal flicker (`scripts/evaluate.py`)
-- [ ] Weights on Hugging Face and a ComfyUI workflow
+- [ ] Evaluation on real (not synthetic) low-quality footage, and on more test channels
+- [x] Weights, logs and dataset on Hugging Face (private repos for now)
+- [ ] Public release and a ComfyUI workflow
 
 ## Development
 

@@ -1,0 +1,130 @@
+# Face restoration IC-LoRA for LTX-2.5, adapted from ltx-trainer's configs/v2v_ic_lora.yaml.
+# scripts/train_on_gpu.sh fills in the ${...} paths, then runs preprocess.py and train.py.
+# LoRA settings follow Lightricks' LTX-2.5 Refine-Details IC-LoRA: rank 128, AdamW 1e-4 cosine, 3000 steps.
+
+training_strategy:
+  name: "flexible"
+  share_sigmas: true
+
+  model:
+    model_path: "/workspace/run/models/diffusion_models/ltx-2.5-22b-dev-transformer-bf16.safetensors"
+    video_vae_path: "/workspace/run/models/vae/ltx-2.5-video-vae-bf16.safetensors"
+    audio_vae_path: null
+    text_encoder_path: "/workspace/run/models/text_encoders/gemma4-12b-with-proj-ltx-2.5-bf16.safetensors"
+    load_text_encoder_in_8bit: false
+
+  training_mode: "lora"
+
+  lora:
+    rank: 128
+    alpha: 128
+    dropout: 0.0
+    target_modules:
+      - "attn1.to_k"
+      - "attn1.to_q"
+      - "attn1.to_v"
+      - "attn1.to_out.0"
+      - "attn2.to_k"
+      - "attn2.to_q"
+      - "attn2.to_v"
+      - "attn2.to_out.0"
+      - "ff.net.0.proj"
+      - "ff.net.2"
+
+  quantization: null  # "int8-quanto" for ~32 GB GPUs
+
+  data:
+    preprocessed_data_root: "/workspace/run/preprocessed"
+    num_dataloader_workers: 4
+    dataset_file: "/workspace/run/data/pairs/train/dataset.jsonl"
+    resolution_buckets:
+      - [512, 512, 49]
+    reference_spatial_scale_factor: 1
+    reference_temporal_scale_factor: 1
+
+  video:
+    is_generated: true
+    latents_dir: "latents"
+    conditions:
+      - type: reference
+        latents_dir: "reference_latents"
+        probability: 1.0
+
+  optimizer:
+    learning_rate: 1e-4
+    optimizer_type: "adamw"
+    scheduler_type: "cosine"
+    scheduler_params: { }
+    gradient_checkpointing: true
+
+  timestep_sampling:
+    timestep_sampling_mode: "shifted_logit_normal"
+    timestep_sampling_params: { }
+
+  validation:
+    samples:
+      - prompt: &caption >-
+          A close-up video of a person's face, restored to sharp, natural, high quality detail
+          with clean skin texture, clear eyes and teeth, keeping the same identity, expression and motion.
+        conditions:
+          - type: reference
+            video: "/workspace/run/data/pairs/val/reference/1rxyrZUtm_g_f1276_w0_d0.mp4"
+            include_in_output: true
+      - prompt: *caption
+        conditions:
+          - type: reference
+            video: "/workspace/run/data/pairs/val/reference/1rxyrZUtm_g_f1328_w0_d0.mp4"
+            include_in_output: true
+      - prompt: *caption
+        conditions:
+          - type: reference
+            video: "/workspace/run/data/pairs/val/reference/1rxyrZUtm_g_f1508_w0_d0.mp4"
+            include_in_output: true
+      - prompt: *caption
+        conditions:
+          - type: reference
+            video: "/workspace/run/data/pairs/val/reference/1rxyrZUtm_g_f2956_w0_d0.mp4"
+            include_in_output: true
+    negative_prompt: "worst quality, inconsistent motion, blurry, jittery, distorted, changed identity"
+    video_dims: [ 512, 512, 49 ]
+    frame_rate: 25.0
+    seed: 42
+    inference_steps: 30
+    video_cfg_scale: 3.0
+    audio_cfg_scale: 7.0
+    video_stg_scale: 1.0
+    audio_stg_scale: 1.0
+    stg_blocks: [28]
+    guidance_rescale: 0.7
+    video_modality_guidance_scale: 3.0
+    audio_modality_guidance_scale: 3.0
+    generate_audio: false
+
+optimization:
+  steps: 3000
+  batch_size: 1
+  gradient_accumulation_steps: 1
+  max_grad_norm: 1.0
+  mixed_precision_mode: "bf16"
+  offload_optimizer_during_validation: false
+
+validation:
+  interval: 1000
+  skip_initial_validation: false
+
+checkpoints:
+  load_checkpoint: null
+  interval: 500
+  keep_last_n: -1
+  precision: "bfloat16"
+
+wandb:
+  enabled: true  # WANDB_MODE=offline in train_on_gpu.sh: full loss history on disk, no account
+  project: "ltx-face-restore"
+  entity: null
+  tags: [ "ltx2.5", "ic-lora", "face-restoration" ]
+  log_validation_videos: true
+
+allow_stale_preprocessed: false
+seed: 42
+output_dir: "/workspace/run/outputs/face_restore_ic_lora"
