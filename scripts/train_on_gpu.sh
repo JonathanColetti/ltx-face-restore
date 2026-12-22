@@ -29,6 +29,10 @@ LOGS=$WORK/logs
 REPO_DIR=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$MODELS" "$DATA" "$LOGS"
 exec > >(tee -a "$LOGS/train_on_gpu.log") 2>&1
+if ! command -v hf > /dev/null; then
+  uv tool install -q "huggingface_hub[hf_transfer]"
+  export PATH=$HOME/.local/bin:$PATH
+fi
 step() { echo "=== $(date -u +%FT%TZ) $*"; }
 upload() {
   status=$?
