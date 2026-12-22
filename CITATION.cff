@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "LTX Face Restore: a face restoration IC-LoRA for LTX-2.5"
+type: software
+authors:
+  - family-names: Coletti
+    given-names: Jonathan
+repository-code: "https://github.com/JonathanColetti/ltx-face-restore"
+license: MIT
+version: 0.1.0
+date-released: "2026-12-21"
+keywords:
+  - ltx-video
+  - ic-lora
+  - face restoration
+  - video restoration
