@@ -7,6 +7,10 @@ Runs with the LTX-2 workspace's Python (it needs `ltx_pipelines` and that torch 
         --pairs data/pairs/test --models models --output eval \\
         --method ours=outputs/face_restore_ic_lora/checkpoints/step_03000/weights.safetensors
 
+Outputs of other restorers, such as a model trained on another dataset, are scored with
+`--outputs name=dir`, where dir holds `<clip>.mp4` or a folder of frames `<clip>/` per test clip; that needs no
+LTX install. `--include` merges an earlier run's results.jsonl, so all methods land in one table.
+
 Each method runs the distilled LTX-2.5 transformer for one 8-step stage at 512x512, the resolution
 the LoRA was trained at, with the degraded clip as the IC-LoRA reference. The `degraded` row scores
 the input itself, so every method can be read as a change from doing nothing.
@@ -18,6 +22,8 @@ Metrics, per clip and averaged:
     flicker        mean |frame-to-frame change - target's frame-to-frame change| (lower is better)
 """
 
+from __future__ import annotations
+
 import argparse
 import hashlib
 import json
@@ -26,17 +32,16 @@ import statistics
 import time
 import urllib.request
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import cv2
 import lpips
 import numpy as np
 import torch
-from ltx_core.loader import LTXV_LORA_COMFY_RENAMING_MAP, LoraPathStrengthAndSDOps
-from ltx_pipelines.ic_lora import ICLoraPipeline, ICLoraStageConfig
-from ltx_pipelines.utils.constants import DISTILLED_SIGMA_VALUES
-from ltx_pipelines.utils.model_paths import ModelPaths
-from ltx_pipelines.utils.types import OffloadMode
 from skimage.metrics import structural_similarity
+
+if TYPE_CHECKING:
+    from ltx_pipelines.ic_lora import ICLoraPipeline
 
 logger = logging.getLogger("evaluate")
 
@@ -71,6 +76,13 @@ def read_video(path: Path) -> np.ndarray:
             break
         frames.append(frame)
     return np.stack(frames)
+
+
+def read_frames(folder: Path) -> np.ndarray:
+    paths = sorted(p for p in folder.iterdir() if p.suffix.lower() in {".png", ".jpg", ".jpeg"})
+    if not paths:
+        raise FileNotFoundError(f"no frames in {folder}")
+    return np.stack([cv2.imread(str(p)) for p in paths])
 
 
 def write_video(path: Path, frames: np.ndarray, fps: float) -> None:
@@ -134,7 +146,14 @@ class Scorer:
         }
 
 
-def build_pipeline(models: Path, lora: Path | None, offload: OffloadMode) -> ICLoraPipeline:
+def build_pipeline(models: Path, lora: Path | None, offload: str) -> ICLoraPipeline:
+    # Imported here so scoring --outputs works without the LTX-2 workspace.
+    from ltx_core.loader import LTXV_LORA_COMFY_RENAMING_MAP, LoraPathStrengthAndSDOps  # noqa: PLC0415
+    from ltx_pipelines.ic_lora import ICLoraPipeline, ICLoraStageConfig  # noqa: PLC0415
+    from ltx_pipelines.utils.constants import DISTILLED_SIGMA_VALUES  # noqa: PLC0415
+    from ltx_pipelines.utils.model_paths import ModelPaths  # noqa: PLC0415
+    from ltx_pipelines.utils.types import OffloadMode  # noqa: PLC0415
+
     paths = ModelPaths.from_split(
         transformer_path=str(models / "diffusion_models/ltx-2.5-22b-distilled-transformer-bf16.safetensors"),
         text_encoder_path=str(models / "text_encoders/gemma4-12b-with-proj-ltx-2.5-bf16.safetensors"),
@@ -150,7 +169,7 @@ def build_pipeline(models: Path, lora: Path | None, offload: OffloadMode) -> ICL
         ),
         loras=loras,
         stages=[stage],
-        offload_mode=offload,
+        offload_mode=OffloadMode(offload),
     )
 
 
@@ -192,23 +211,45 @@ def table(summary: dict[str, dict[str, float]]) -> str:
     return "\n".join(lines)
 
 
+def score_outputs(
+    name: str, folder: Path, pairs: list[dict[str, str]], pairs_dir: Path, scorer: Scorer
+) -> list[dict[str, object]]:
+    """Score another restorer's outputs: folder/<clip>.mp4 or folder/<clip>/ frames for every test clip."""
+    rows: list[dict[str, object]] = []
+    for index, pair in enumerate(pairs):
+        stem = Path(pair["video"]).stem
+        source = folder / f"{stem}.mp4"
+        output = read_video(source) if source.exists() else read_frames(folder / stem)
+        target = read_video(pairs_dir / pair["video"])
+        n = min(len(output), len(target))
+        scores = scorer(output[:n], target[:n])
+        rows.append({"method": name, "clip": pair["video"], **scores})
+        logger.info("%s %d/%d %s %s", name, index + 1, len(pairs), pair["video"], scores)
+    return rows
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--pairs", type=Path, required=True, help="pairs/test folder with dataset.jsonl")
-    parser.add_argument("--models", type=Path, required=True)
+    parser.add_argument("--models", type=Path, help="LTX-2.5 model folder; needed with --method")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--method", action="append", default=[], help="name=lora.safetensors; repeatable")
+    parser.add_argument(
+        "--outputs", action="append", default=[], help="name=dir of precomputed <clip>.mp4 or <clip>/ frames"
+    )
+    parser.add_argument("--include", type=Path, help="results.jsonl of an earlier run to merge in")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--fps", type=float, default=25.0)
     parser.add_argument("--save-videos", type=int, default=8, help="restored clips to keep per method")
     parser.add_argument(
         "--offload",
-        choices=[m.value for m in OffloadMode],
         default="cpu",
         help="stream weights from CPU RAM; bf16 22B plus a fused rank-128 LoRA does not fit in 80 GB",
     )
     args = parser.parse_args()
+    if args.method and args.models is None:
+        parser.error("--method needs --models")
 
     args.output.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(
@@ -227,7 +268,7 @@ def main() -> None:
 
     for spec in args.method:
         name, _, lora = spec.partition("=")
-        pipeline = build_pipeline(args.models, Path(lora), OffloadMode(args.offload))
+        pipeline = build_pipeline(args.models, Path(lora), args.offload)
         for index, pair in enumerate(pairs):
             started = time.time()
             output = restore(pipeline, args.pairs / pair["reference_video"], pair["caption"], args.seed, args.fps)
@@ -241,6 +282,15 @@ def main() -> None:
             logger.info("%s %d/%d %s %s", name, index + 1, len(pairs), pair["video"], scores)
         del pipeline
         torch.cuda.empty_cache()
+
+    for spec in args.outputs:
+        name, _, folder = spec.partition("=")
+        rows += score_outputs(name, Path(folder), pairs, args.pairs, scorer)
+
+    if args.include:
+        done = {str(r["method"]) for r in rows}
+        earlier = [json.loads(line) for line in args.include.read_text().splitlines()]
+        rows += [r for r in earlier if r["method"] not in done]
 
     with (args.output / "results.jsonl").open("w") as out:
         out.writelines(json.dumps(row) + "\n" for row in rows)
