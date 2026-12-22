@@ -14,8 +14,9 @@
 </p>
 
 > [!NOTE]
-> **Work in progress.** The data pipeline and training config are ready and tested. No weights have been
-> trained yet. Before and after results, weights and a ComfyUI workflow will land here after the first run.
+> **Work in progress.** The first dataset build and training run are under way. Results, weights and a ComfyUI
+> workflow will land here when they finish. Every command, seed and log needed to rebuild them is in
+> [docs/reproduce.md](docs/reproduce.md).
 
 ## Why
 
@@ -146,15 +147,34 @@ Every training clip comes from a source whose license allows the trained weights
 the LTX-2.x Community License, which permits commercial use. Non-commercial datasets such as VFHQ and CelebV-HQ
 are not used, even for experiments.
 
-| Source | License | Role |
+| Source | License | Status |
 | --- | --- | --- |
-| [TalkingHead-1KH](https://github.com/tcwang0509/TalkingHead-1KH) video list | Videos CC BY 3.0, list MIT | Large pool of talking heads, filtered hard |
-| CC BY YouTube videos, e.g. from [PleIAs/YouTube-Commons](https://huggingface.co/datasets/PleIAs/YouTube-Commons) | CC BY | Recent 1080p and 4K footage, more identities |
-| Self-recorded 4K clips | Owned, with a signed [release](docs/release-form.md) | The sharpest targets |
-| [Microsoft VCD2](https://github.com/microsoft/VCD) | CDLA-Permissive-2.0, consented participants | Extra consented identities and evaluation |
+| [TalkingHead-1KH](https://github.com/tcwang0509/TalkingHead-1KH) video list | Videos CC BY 3.0, list MIT | Used in the first run: 2,899 video IDs, about half still online at 1080p and CC BY |
+| CC BY YouTube videos from [PleIAs/YouTube-Commons](https://huggingface.co/datasets/PleIAs/YouTube-Commons) | CC BY | Script ready, 14k candidate IDs; paused to stay under YouTube's rate limits |
+| Self-recorded 4K clips | Owned, with a signed [release](docs/release-form.md) | Optional, for later versions |
+| [Microsoft VCD2](https://github.com/microsoft/VCD) | CDLA-Permissive-2.0, consented participants | Optional, for later versions |
 
-The target is 2,000 to 3,000 clean clips from several hundred people. Expect `curate` to keep a small fraction of
-what you download: VFHQ kept 7.55% of its source videos with similar filters.
+Hosted datasets that were checked and not used: [FineVideo](https://huggingface.co/datasets/HuggingFaceFV/finevideo)
+is CC BY but every sampled video is 360p, too small for 512 px face targets; THVD hosts only a CSV and sells the
+videos; TalkingCelebs, CelebV-HQ and VFHQ are non-commercial.
+
+`scripts/build_dataset.py` downloads a 3-minute section of each video and curates it in parallel, backing off when
+YouTube asks for a bot check. `scripts/finalize_dataset.py` then keeps a clip only if it passes every filter below,
+each checked by eye on contact sheets of the pilot data:
+
+| Filter | Threshold | Drops |
+| --- | --- | --- |
+| License (yt-dlp metadata) | CC BY only | NonCommercial, ShareAlike, NoDerivs, standard YouTube license |
+| Face crop | at least 512 px | Anything that would need upscaling |
+| Face sharpness (Laplacian variance at 256 px) | at least 60 | Soft, out of focus or heavily compressed faces |
+| Non-rigid motion (residual after a similarity warp) | at least 5 | Slideshows and pans over still photos |
+| Zero-shot CLIP "a photo of a real person" | at least 0.5 | Cartoons, anime, game footage, posters, apparent young children |
+| Colourfulness (Hasler and Suesstrunk) | at least 5 | Black and white footage |
+| Clips per channel | at most 15 | One channel dominating the data |
+
+Test and validation splits are chosen by channel, so no person in them appears in training. VFHQ has 16,827 clips
+from about 7,000 videos; this first run is projected at about 2,000 clips. IC-LoRAs need far less data
+than training from scratch: Lightricks' Restore IC-LoRA was trained on 151 pairs.
 
 Downloading from YouTube is against YouTube's terms of service, even for CC BY videos. Licenses on YouTube are set
 by uploaders. Keep each `.info.json`, which records the license at download time.
@@ -172,9 +192,10 @@ when the person ticked the dataset box on their release form.
 - [x] Pair builder for videos and frame folders, with LTX shape checks
 - [x] LTX-2.5 IC-LoRA training config
 - [x] License-checked face curation for raw footage
+- [x] Dataset build, quality filters and channel-level splits (`scripts/`)
 - [ ] First training run and validation videos
-- [ ] Evaluation against the Detailer IC-LoRA, DicFace and PGTFormer: PSNR, SSIM, LPIPS, ArcFace identity
-      similarity and temporal consistency
+- [ ] Evaluation against Lightricks' Restore IC-LoRA and the degraded input: PSNR, SSIM, LPIPS, SFace identity
+      similarity and temporal flicker (`scripts/evaluate.py`)
 - [ ] Weights on Hugging Face and a ComfyUI workflow
 
 ## Development
