@@ -109,7 +109,7 @@ optimization:
   offload_optimizer_during_validation: false
 
 validation:
-  interval: 500
+  interval: 1000
   skip_initial_validation: false
 
 checkpoints:

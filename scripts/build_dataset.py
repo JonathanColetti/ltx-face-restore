@@ -10,8 +10,9 @@ Output, in the output folder:
     sources/<id>.mp4, <id>.info.json   downloaded sections and trimmed yt-dlp metadata
     curated/clips/*.mp4                 clean face clips
     curated/manifest.jsonl              one row per clip
-    status.jsonl                        one row per video: outcome, clip count, timings
-    env.json, args.json, build.log      what ran, with which versions
+    status.jsonl                        one row per video: outcome, clip count, timings (last row wins)
+    runs/<time>-env.json, -args.json    what each (re)start ran, with which versions
+    build.log
 """
 
 import argparse
@@ -22,7 +23,9 @@ import platform
 import queue
 import subprocess
 import sys
+import threading
 import time
+from collections import Counter
 from concurrent.futures import Future, ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import asdict
 from importlib.metadata import version
@@ -38,6 +41,8 @@ logger = logging.getLogger("build_dataset")
 FORMAT = "bv*[height>=1080]"
 SORT = "res:2160"
 ATTEMPTS = 3
+BLOCKED_RETRIES = 6
+MAX_BACKOFF = 1800.0
 INFO_KEYS = (
     "id",
     "title",
@@ -93,6 +98,12 @@ def download(video_id: str, sources_dir: Path, section: str) -> tuple[str, Path 
         "--write-info-json",
         "--retries",
         "5",
+        "--sleep-requests",
+        "1",
+        "--sleep-interval",
+        "3",
+        "--max-sleep-interval",
+        "8",
         "--output",
         str(sources_dir / "%(id)s.%(ext)s"),
         "--",
@@ -113,6 +124,8 @@ def download(video_id: str, sources_dir: Path, section: str) -> tuple[str, Path 
     if videos:
         return "downloaded", videos[0], ""
     detail = (result.stderr or result.stdout).strip().splitlines()
+    if "not a bot" in result.stderr:
+        return "blocked", None, detail[-1]
     if result.returncode == 0:
         return "filtered", None, "not CC BY or no format >= 1080p"
     return "unavailable", None, detail[-1] if detail else f"exit {result.returncode}"
@@ -142,15 +155,22 @@ def write_env(output_dir: Path, args: argparse.Namespace) -> None:
         "format": FORMAT,
         "format_sort": SORT,
     }
-    (output_dir / "env.json").write_text(json.dumps(env, indent=2))
-    (output_dir / "args.json").write_text(json.dumps({k: str(v) for k, v in vars(args).items()}, indent=2))
+    runs = output_dir / "runs"
+    runs.mkdir(exist_ok=True)
+    stamp = time.strftime("%Y%m%dT%H%M%S")
+    (runs / f"{stamp}-env.json").write_text(json.dumps(env, indent=2))
+    (runs / f"{stamp}-args.json").write_text(json.dumps({k: str(v) for k, v in vars(args).items()}, indent=2))
 
 
 CurateResult = tuple[dict[str, object] | None, list[dict[str, object]]]
 
 
 class Pipeline:
-    """Downloads in threads; each finished download is curated in a process; results land in one queue."""
+    """Downloads in threads; each finished download is curated in a process; results land in one queue.
+
+    When YouTube answers with a bot check, every download pauses for a backoff that doubles up to
+    MAX_BACKOFF, and the video is retried later; the rate is lowered rather than the check worked around.
+    """
 
     def __init__(self, args: argparse.Namespace, config: CurateConfig, model: Path) -> None:
         self.sources_dir = args.output_dir / "sources"
@@ -160,18 +180,45 @@ class Pipeline:
         self.results: queue.Queue[dict[str, object]] = queue.Queue()
         self.downloads = ThreadPoolExecutor(args.download_workers)
         self.curators = ProcessPoolExecutor(args.curate_workers, initializer=_init_worker, initargs=(model,))
+        self.lock = threading.Lock()
+        self.pause_until = 0.0
+        self.backoff = 60.0
+        self.blocked: Counter[str] = Counter()
 
     def submit(self, video_id: str) -> None:
-        started = time.time()
-        future = self.downloads.submit(download, video_id, self.sources_dir, self.section)
-        future.add_done_callback(lambda f: self._downloaded(video_id, started, f))
+        future = self.downloads.submit(self._fetch, video_id)
+        future.add_done_callback(lambda f: self._downloaded(video_id, f))
 
-    def _downloaded(self, video_id: str, started: float, future: Future[tuple[str, Path | None, str]]) -> None:
+    def _fetch(self, video_id: str) -> tuple[str, Path | None, str, float]:
+        while (wait := self.pause_until - time.time()) > 0:
+            time.sleep(min(wait, 30.0))
+        started = time.time()
+        return (*download(video_id, self.sources_dir, self.section), started)
+
+    def _back_off(self, video_id: str) -> bool:
+        """Pause all downloads after a bot check. Returns False once the video has used its retries."""
+        with self.lock:
+            self.blocked[video_id] += 1
+            if self.blocked[video_id] > BLOCKED_RETRIES:
+                return False
+            self.pause_until = max(self.pause_until, time.time() + self.backoff)
+            logger.warning("bot check on %s: pausing downloads for %.0f s", video_id, self.backoff)
+            self.backoff = min(self.backoff * 2, MAX_BACKOFF)
+        return True
+
+    def _downloaded(self, video_id: str, future: Future[tuple[str, Path | None, str, float]]) -> None:
+        started = time.time()
         try:
-            outcome, path, detail = future.result()
+            outcome, path, detail, started = future.result()
         except Exception as error:
             outcome, path, detail = "error", None, repr(error)
-        row: dict[str, object] = {"id": video_id, "download": outcome, "detail": detail}
+        if outcome == "blocked" and self._back_off(video_id):
+            self.submit(video_id)
+            return
+        if outcome == "downloaded":
+            with self.lock:
+                self.backoff = max(60.0, self.backoff / 2)
+        row: dict[str, object] = {"id": video_id, "download": outcome, "detail": detail, "section": self.section}
         row["download_seconds"] = round(time.time() - started, 1)
         if path is None:
             self.results.put(row)
@@ -223,7 +270,10 @@ def main() -> None:
     ids = list(dict.fromkeys(line.strip() for line in args.ids.read_text().splitlines() if line.strip()))
     ids = ids[: args.limit]
     status_path = output_dir / "status.jsonl"
-    done = {json.loads(line)["id"] for line in status_path.read_text().splitlines()} if status_path.exists() else set()
+    done = set()
+    if status_path.exists():
+        rows = [json.loads(line) for line in status_path.read_text().splitlines()]
+        done = {r["id"] for r in rows if r["download"] != "blocked" and "not a bot" not in str(r.get("detail"))}
     todo = [i for i in ids if i not in done]
     logger.info("%d ids, %d already done, %d to do", len(ids), len(done), len(todo))
 

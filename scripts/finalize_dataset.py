@@ -138,9 +138,13 @@ def write_card(release: Path, stats: Row, args: argparse.Namespace) -> None:
         "",
         "Splits are by channel, so no person appears in two splits.",
         "",
-        "| split | clips | channels | degradation seed |",
-        "|---|---|---|---|",
-        *(f"| {name} | {s['clips']} | {s['channels']} | {SPLIT_SEEDS[name]} |" for name, s in splits.items()),
+        "| split | clips | channels | degraded copies per clip | degradation seed |",
+        "|---|---|---|---|---|",
+        *(
+            f"| {name} | {s['clips']} | {s['channels']} | {args.train_copies if name == 'train' else 1} "
+            f"| {SPLIT_SEEDS[name]} |"
+            for name, s in splits.items()
+        ),
         "",
         "## Layout",
         "",
@@ -155,7 +159,10 @@ def write_card(release: Path, stats: Row, args: argparse.Namespace) -> None:
         "",
         "## How it was built",
         "",
-        "1. Download seconds 15 to 315 of each video at 1080p or more (`scripts/build_dataset.py`).",
+        "1. Download a section of each video at 1080p or more (`scripts/build_dataset.py`); seconds downloaded,",
+        "   with video counts: "
+        + ", ".join(f"{k} s ({v} videos)" for k, v in stats["download_sections"].items())
+        + ".",
         "2. Cut 49-frame windows with one dominant, steady face whose square crop is at least 512 px,",
         "   within one scene; at most 5 per video (`ltx_face_restore.curate`).",
         f"3. Keep clips with face sharpness >= {args.min_sharpness}, non-rigid motion >= {args.min_motion}",
@@ -183,6 +190,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-clips-per-channel", type=int, default=15)
     parser.add_argument("--test-percent", type=int, default=4)
     parser.add_argument("--val-percent", type=int, default=2)
+    parser.add_argument("--train-copies", type=int, default=2, help="degraded versions of each training clip")
     parser.add_argument("--workers", type=int, default=8)
     return parser.parse_args()
 
@@ -211,7 +219,7 @@ def main() -> None:
         folder.mkdir(parents=True, exist_ok=True)
         for clip in split_clips:
             shutil.copy2(build / "curated" / str(clip["clip"]), folder)
-        config = PairsConfig(seed=seed)
+        config = PairsConfig(seed=seed, copies=args.train_copies if split == "train" else 1)
         make_pairs(folder, release / "pairs" / split, config, workers=args.workers)
     shutil.rmtree(staging)
 
@@ -224,11 +232,18 @@ def main() -> None:
     sources = {channel_of(c) + str(c["source"]["id"]): SourceInfo(**c["source"]) for c in kept}
     write_credits(release / "CREDITS.md", list(sources.values()))
 
-    status = [json.loads(line) for line in (build / "status.jsonl").read_text().splitlines()]
+    latest = {}
+    for line in (build / "status.jsonl").read_text().splitlines():
+        row = json.loads(line)
+        latest[row["id"]] = row
+    status = list(latest.values())
     stats: Row = {
         "videos_listed": len(status),
         "videos_downloaded": sum(1 for s in status if s["download"] == "downloaded"),
         "download_outcomes": dict(Counter(str(s["download"]) for s in status)),
+        "download_sections": dict(
+            Counter(str(s.get("section", "15-315")) for s in status if s["download"] == "downloaded")
+        ),
         "candidate_clips": len(clips),
         "kept_clips": len(kept),
         "dropped": dict(reasons),
@@ -246,11 +261,14 @@ def main() -> None:
         "motion": quantiles([float(c["motion"]) for c in kept]),
         "settings": {k: str(v) for k, v in vars(args).items()},
         "pairs_config": {k: str(v) for k, v in asdict(PairsConfig()).items() if k != "captions"},
+        "train_copies": args.train_copies,
     }
     (release / "stats.json").write_text(json.dumps(stats, indent=2))
-    for name in ("env.json", "args.json", "curate_config.json", "status.jsonl", "build.log"):
+    for name in ("curate_config.json", "status.jsonl", "build.log", "motion.jsonl"):
         if (build / name).exists():
             shutil.copy2(build / name, release / "logs" / name)
+    if (build / "runs").exists():
+        shutil.copytree(build / "runs", release / "logs" / "runs", dirs_exist_ok=True)
     write_card(release, stats, args)
     logger.info("release written to %s", release)
 

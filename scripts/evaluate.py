@@ -1,10 +1,11 @@
 """Restore the held-out test clips with each IC-LoRA and score them against the clean targets.
 
-Runs inside the LTX-2 workspace (it needs `ltx_pipelines`), for example from scripts/train_on_gpu.sh:
+Runs with the LTX-2 workspace's Python (it needs `ltx_pipelines` and that torch build), after
+`uv pip install lpips scikit-image opencv-python-headless` into it, as scripts/train_on_gpu.sh does:
 
-    uv run --with lpips --with scikit-image --with opencv-python-headless python evaluate.py \\
+    .venv/bin/python evaluate.py \\
         --pairs data/pairs/test --models models --output eval \\
-        --method ours=outputs/checkpoints/lora_weights_step_03000.safetensors
+        --method ours=outputs/face_restore_ic_lora/checkpoints/step_03000/weights.safetensors
 
 Each method runs the distilled LTX-2.5 transformer for one 8-step stage at 512x512, the resolution
 the LoRA was trained at, with the degraded clip as the IC-LoRA reference. The `degraded` row scores
@@ -34,6 +35,7 @@ from ltx_core.loader import LTXV_LORA_COMFY_RENAMING_MAP, LoraPathStrengthAndSDO
 from ltx_pipelines.ic_lora import ICLoraPipeline, ICLoraStageConfig
 from ltx_pipelines.utils.constants import DISTILLED_SIGMA_VALUES
 from ltx_pipelines.utils.model_paths import ModelPaths
+from ltx_pipelines.utils.types import OffloadMode
 from skimage.metrics import structural_similarity
 
 logger = logging.getLogger("evaluate")
@@ -132,7 +134,7 @@ class Scorer:
         }
 
 
-def build_pipeline(models: Path, lora: Path | None) -> ICLoraPipeline:
+def build_pipeline(models: Path, lora: Path | None, offload: OffloadMode) -> ICLoraPipeline:
     paths = ModelPaths.from_split(
         transformer_path=str(models / "diffusion_models/ltx-2.5-22b-distilled-transformer-bf16.safetensors"),
         text_encoder_path=str(models / "text_encoders/gemma4-12b-with-proj-ltx-2.5-bf16.safetensors"),
@@ -148,21 +150,23 @@ def build_pipeline(models: Path, lora: Path | None) -> ICLoraPipeline:
         ),
         loras=loras,
         stages=[stage],
+        offload_mode=offload,
     )
 
 
 def restore(pipeline: ICLoraPipeline, reference: Path, caption: str, seed: int, fps: float) -> np.ndarray:
-    result = pipeline(
-        prompt=caption,
-        seed=seed,
-        height=512,
-        width=512,
-        num_frames=49,
-        frame_rate=fps,
-        images=[],
-        video_conditioning=[(str(reference), 1.0)],
-    )
-    video = torch.cat([chunk.float().cpu() for chunk in result.video])
+    with torch.inference_mode():
+        result = pipeline(
+            prompt=caption,
+            seed=seed,
+            height=512,
+            width=512,
+            num_frames=49,
+            frame_rate=fps,
+            images=[],
+            video_conditioning=[(str(reference), 1.0)],
+        )
+        video = torch.cat([chunk.float().cpu() for chunk in result.video])
     rgb = (video.clamp(0, 1) * 255).round().to(torch.uint8).numpy()
     return np.ascontiguousarray(rgb[..., ::-1])
 
@@ -198,6 +202,12 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--fps", type=float, default=25.0)
     parser.add_argument("--save-videos", type=int, default=8, help="restored clips to keep per method")
+    parser.add_argument(
+        "--offload",
+        choices=[m.value for m in OffloadMode],
+        default="cpu",
+        help="stream weights from CPU RAM; bf16 22B plus a fused rank-128 LoRA does not fit in 80 GB",
+    )
     args = parser.parse_args()
 
     args.output.mkdir(parents=True, exist_ok=True)
@@ -217,7 +227,7 @@ def main() -> None:
 
     for spec in args.method:
         name, _, lora = spec.partition("=")
-        pipeline = build_pipeline(args.models, Path(lora))
+        pipeline = build_pipeline(args.models, Path(lora), OffloadMode(args.offload))
         for index, pair in enumerate(pairs):
             started = time.time()
             output = restore(pipeline, args.pairs / pair["reference_video"], pair["caption"], args.seed, args.fps)
