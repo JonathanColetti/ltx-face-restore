@@ -1,69 +1,221 @@
 <h1 align="center">LTX Face Restore</h1>
 
 <p align="center">
-  An IC-LoRA for <a href="https://github.com/Lightricks/LTX-2">LTX-2.5</a> that turns blurry, compressed or
-  garbled face video into clean, detailed faces, keeping the same identity, expression and motion.
+  An IC-LoRA for <a href="https://github.com/Lightricks/LTX-2">LTX-2.5</a> that restores blurry, compressed or noisy
+  face video, keeping the same identity, expression and motion. Trained only on CC BY footage.
 </p>
 
 <p align="center">
   <a href="https://github.com/JonathanColetti/ltx-face-restore/actions/workflows/ci.yml"><img src="https://github.com/JonathanColetti/ltx-face-restore/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
-  <img src="https://img.shields.io/badge/python-3.11%2B-blue.svg" alt="Python 3.11+">
-  <a href="https://github.com/astral-sh/ruff"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json" alt="Ruff"></a>
+  <a href="https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20Model-LoRA-yellow" alt="Model on Hugging Face"></a>
+  <a href="https://huggingface.co/datasets/JonathanColetti/ltx-face-restore-pairs"><img src="https://img.shields.io/badge/%F0%9F%A4%97%20Dataset-1,923%20clips-yellow" alt="Dataset on Hugging Face"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/code-MIT-blue.svg" alt="MIT license"></a>
   <img src="https://img.shields.io/badge/LTX--2.5-IC--LoRA-purple.svg" alt="LTX-2.5 IC-LoRA">
 </p>
 
+<p align="center">
+  <img src="docs/images/demo.gif" alt="Before and after: degraded face video on the left of each pair, restored on the right" width="100%">
+  <br>
+  <sub>Held-out test clips that were never seen in training. Left of each pair: the degraded input. Right: this LoRA.
+  Credits are under <a href="#results">Results</a>.</sub>
+</p>
+
+## News
+
+- **2026-12-22** First release, v0.1: dataset, LoRA weights, evaluation against Lightricks Restore and a
+  VFHQ-trained model, and every log and seed needed to repeat it.
+
+## Contents
+
+- [Highlights](#highlights)
+- [Quick start: restore a video](#quick-start-restore-a-video)
+  - [Which file do I download?](#which-file-do-i-download)
+  - [ComfyUI](#comfyui)
+  - [Python](#python)
+  - [Recommended settings and hardware](#recommended-settings-and-hardware)
+- [Results](#results)
+- [FAQ and troubleshooting](#faq-and-troubleshooting)
+- [Dataset](#dataset)
+- [Train your own](#train-your-own)
+- [Reproduce this release](#reproduce-this-release)
+- [Roadmap](#roadmap)
+- [Responsible use](#responsible-use) · [License](#license) · [Acknowledgements](#acknowledgements) · [Citation](#citation)
+
+## Highlights
+
+- **Made for faces.** Lightricks' IC-LoRAs for LTX-2.5 are general-purpose; the closest, Restore, targets black and
+  white archive film. This one is trained only on face close-ups with modern damage: H.264 and JPEG compression,
+  downscaling, blur and sensor noise.
+- **Better than the official Restore LoRA and a VFHQ-trained model on faces.** On 40 held-out clips it cuts
+  perceptual error (LPIPS) by 59% from the input, 21% against Lightricks Restore and 27% against KEEP (trained on
+  VFHQ), keeps identity, and flickers less. See [Results](#results).
+- **Clean data.** 1,923 clips from 341 YouTube channels, CC BY only. No VFHQ, CelebV-HQ or other non-commercial
+  data, so the weights can be released under the LTX-2.x Community License.
+- **Reproducible.** Data build, filters, training and evaluation are scripted, with seeds, pinned commits and logs
+  for every step.
+
+## Quick start: restore a video
+
+### Which file do I download?
+
+From the [model repo](https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora) you need **one file**:
+
+| File | Use it? |
+| --- | --- |
+| `ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors` | **Yes.** The LoRA (step 3000, 1.3 GB, ComfyUI format) |
+| `face_restore_ic_lora/checkpoints/step_*/weights.safetensors` | Only to compare training steps; `step_03000` is the same file as above |
+| `face_restore_ic_lora/eval/`, `samples/`, `logs/`, `wandb/` | No. Evaluation, validation videos and training logs |
+
+It is **not a standalone model**. It runs on top of the LTX-2.5 **distilled** model from
+[Lightricks/LTX-2.5](https://huggingface.co/Lightricks/LTX-2.5) (accept its terms first), and it needs the degraded
+video as the IC-LoRA reference: it restores the clip you give it, it does not generate from text alone.
+
+### ComfyUI
+
+1. Install [ComfyUI-LTXVideo](https://github.com/Lightricks/ComfyUI-LTXVideo) and open its
+   [`LTX-2.5_V2V_ICLoRA_Single_Stage_Distilled.json`](https://github.com/Lightricks/ComfyUI-LTXVideo/blob/master/example_workflows/2.5/LTX-2.5_V2V_ICLoRA_Single_Stage_Distilled.json)
+   workflow. Let it download the LTX-2.5 models it lists.
+2. Put `ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors` in `ComfyUI/models/loras/`.
+3. In the IC-LoRA loader, swap the example LoRA (Instant Shave) for this one, at strength 1.0.
+4. Load your face video as the reference, set the prompt to the training caption below, and run.
+
 > [!NOTE]
-> **First run done.** The dataset (1,923 CC BY clips) and the LoRA are trained, evaluated and stored in private
-> Hugging Face repos. A ComfyUI workflow and a public release are next. Every command, seed and log needed to
-> rebuild them is in [docs/reproduce.md](docs/reproduce.md).
+> The ComfyUI route has not been tested with this LoRA yet. The file is the Comfy-format adapter that ltx-trainer
+> writes, and the Python route below is what produced every number on this page. If it fails in ComfyUI, please
+> open an issue with the error.
+
+### Python
+
+This is the code path [`scripts/evaluate.py`](scripts/evaluate.py) runs. Install the pipelines from
+[Lightricks/LTX-2](https://github.com/Lightricks/LTX-2), download the LTX-2.5 split files, then:
+
+```python
+import torch
+from ltx_core.loader import LTXV_LORA_COMFY_RENAMING_MAP, LoraPathStrengthAndSDOps
+from ltx_pipelines.ic_lora import ICLoraPipeline, ICLoraStageConfig
+from ltx_pipelines.utils.constants import DISTILLED_SIGMA_VALUES
+from ltx_pipelines.utils.model_paths import ModelPaths
+from ltx_pipelines.utils.types import OffloadMode
+
+m = "models"  # the LTX-2.5 split files, laid out as in the Lightricks/LTX-2.5 repo
+pipeline = ICLoraPipeline(
+    model_paths=ModelPaths.from_split(
+        transformer_path=f"{m}/diffusion_models/ltx-2.5-22b-distilled-transformer-bf16.safetensors",
+        text_encoder_path=f"{m}/text_encoders/gemma4-12b-with-proj-ltx-2.5-bf16.safetensors",
+        video_vae_path=f"{m}/vae/ltx-2.5-video-vae-bf16.safetensors",
+        audio_vae_path=f"{m}/vae/ltx-2.5-audio-vae-bf16.safetensors",
+    ),
+    spatial_upsampler_path=f"{m}/latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors",
+    loras=[
+        LoraPathStrengthAndSDOps("ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors", 1.0, LTXV_LORA_COMFY_RENAMING_MAP)
+    ],
+    stages=[ICLoraStageConfig(resolution_divisor=1, apply_ic_lora=True, sigmas=tuple(DISTILLED_SIGMA_VALUES))],
+    offload_mode=OffloadMode.CPU,
+)
+with torch.inference_mode():
+    result = pipeline(
+        prompt=CAPTION,
+        seed=0,
+        height=512,
+        width=512,
+        num_frames=49,
+        frame_rate=25.0,
+        images=[],
+        video_conditioning=[("face_512.mp4", 1.0)],
+    )
+# result.video: float RGB frames in [0, 1]
+```
+
+`CAPTION` is the prompt every training pair used:
+
+```text
+A close-up video of a person's face, restored to sharp, natural, high quality detail with clean skin texture, clear eyes and teeth, keeping the same identity, expression and motion.
+```
+
+The input should look like the training clips: a square crop around one face, resized to 512x512, 49 frames.
+`ltx-face-restore curate` (see [Train your own](#train-your-own)) makes exactly those crops from any video.
+
+### Recommended settings and hardware
+
+| Setting | Value | Why |
+| --- | --- | --- |
+| Base model | LTX-2.5 22B **distilled**, bf16 | What the evaluation used; IC-LoRA pipelines are distilled-only |
+| Resolution | 512x512 face crop | The training resolution |
+| Frames | 49 (any 8k + 1 works) | The training length |
+| Steps | 8 (`DISTILLED_SIGMA_VALUES`), one stage | Distilled schedule |
+| LoRA strength | 1.0 | Evaluated value |
+| Reference strength | 1.0 | Evaluated value |
+| Seed | 0 | Evaluation seed |
+
+| Hardware | Status |
+| --- | --- |
+| A100 80 GB, CPU offload | **Tested.** About 95 s per 49-frame clip. Without offload, bf16 22B plus the fused rank-128 LoRA runs out of memory |
+| H100 80 GB | Expected to work the same way, faster; not tested |
+| 24 GB and smaller | Not tested. ComfyUI's LTX-2.5 graphs default to low-VRAM settings and may fit; reports welcome |
+
+Linux, Windows and macOS make no difference to the weights: anything that runs LTX-2.5 can load them.
 
 ## Results
 
 Evaluated on 40 clips from the held-out test split (12 YouTube channels that never appear in training), each
-degraded once with seed 0. 512x512, 49 frames, distilled LTX-2.5, 8 denoising steps, one A100 80 GB.
+degraded once with seed 0. 512x512, 49 frames, distilled LTX-2.5, 8 steps, one A100 80 GB.
 
-| Method | PSNR ↑ | SSIM ↑ | LPIPS ↓ | Identity ↑ | Flicker ↓ |
-| --- | --- | --- | --- | --- | --- |
-| Degraded input | 29.28 | 0.836 | 0.275 | 0.924 | 3.57 |
-| [Lightricks Restore IC-LoRA](https://huggingface.co/Lightricks/LTX-2.5-22b-IC-LoRA-Restore) | 26.67 | 0.846 | 0.144 | 0.902 | 3.09 |
-| **Ours, step 1500** | 29.50 | **0.878** | 0.129 | **0.930** | **2.76** |
-| **Ours, step 3000** | **29.57** | **0.878** | **0.113** | 0.929 | 2.78 |
+| Method | Trained on | PSNR ↑ | SSIM ↑ | LPIPS ↓ | Identity ↑ | Flicker ↓ |
+| --- | --- | --- | --- | --- | --- | --- |
+| Degraded input | | 29.28 | 0.836 | 0.275 | 0.924 | 3.57 |
+| [KEEP](https://github.com/jnjaby/KEEP) (ECCV 2024) | VFHQ | 28.60 | 0.852 | 0.156 | 0.838 | 3.70 |
+| [Lightricks Restore IC-LoRA](https://huggingface.co/Lightricks/LTX-2.5-22b-IC-LoRA-Restore) | 151 archive film pairs | 26.67 | 0.846 | 0.144 | 0.902 | 3.09 |
+| **Ours, step 1500** | CC BY clips (this repo) | 29.50 | **0.878** | 0.129 | **0.930** | **2.76** |
+| **Ours, step 3000** | CC BY clips (this repo) | **29.57** | **0.878** | **0.113** | 0.929 | 2.78 |
 
 - **LPIPS** (perceptual distance to the clean clip) drops by 59% from the input, and is 21% lower than Restore.
 - **Identity** is SFace cosine similarity to the clean face. Ours keeps it at or slightly above the input, while
   Restore lowers it, as its model card warns ("faces can read slightly beautified").
 - **PSNR** barely moves: a generative model invents plausible detail rather than the exact pixels, and PSNR
-  penalises that. Restore's drop in PSNR comes mostly from shifting colour and contrast, since it was trained to
-  colourise black and white archive film.
+  penalises that. Restore's drop comes mostly from shifting colour and contrast; it was trained to colourise
+  black and white archive film.
 - **Flicker** is the mean difference between frame-to-frame changes in the output and in the clean clip.
 
-Restore was built for a different job (archive film), so this shows ours is better at modern compressed face
-video, not better in general. Per-clip scores, the resolved config and the environment are in
+The test damage is synthetic and drawn from the same ranges as training, which favours this LoRA; Restore was built
+for a different job. Per-clip scores, the resolved config and the environment are in
 [results/first-run](results/first-run).
+
+### Compared with a model trained on VFHQ
+
+VFHQ is non-commercial, so it was not used for training here. To compare against VFHQ-level results anyway,
+[KEEP](https://github.com/jnjaby/KEEP), a video face restoration model trained on VFHQ, was run on the same 40 test
+clips with [`scripts/run_keep_baseline.sh`](scripts/run_keep_baseline.sh) (evaluation only; its weights and outputs
+are not redistributed, only the scores). It was given each degraded clip as in-the-wild video, the mode its README
+recommends for real footage: it detects and aligns the face, restores it, pastes it back, and upsamples the
+background with Real-ESRGAN.
+
+This LoRA beats it on every metric. KEEP sharpens strongly (LPIPS 0.156, well below the input's 0.275) but changes
+faces: identity falls to 0.838, below the degraded input, and it sometimes removes thin details such as rimless
+glasses. Two caveats: KEEP is a 4x super-resolution model and these inputs are 512 px clips degraded with this
+repo's recipe, not VFHQ's; and KEEP is much smaller and faster (about 45 s per clip on an RTX 4090, against about
+95 s on an A100 for this LoRA). Scores and environment: [results/keep-vfhq](results/keep-vfhq).
+
+The data itself compares as follows: the same kind of filters (scene cuts, face size, sharpness, one dominant face),
+the same crop resolution (median 994 px against VFHQ's 700 to 1000 px), about a ninth of the clips (1,923 against
+16,827), and a licence that allows the weights to be released.
 
 ![Test clips: degraded input, Lightricks Restore, ours (step 3000), original](docs/images/test-comparison.jpg)
 
 *Held-out test clips, middle frame. Columns: degraded input, Lightricks Restore, ours at step 3000, original.
 Ours keeps the original colour and recovers glasses, beard and eyes; under the heaviest damage (top row) it can get
-fine expression details such as the mouth shape wrong. Sources, CC BY: "FRENCH MUSLIM FOOTBALLER REFUSES TO HOLD
-ALCOHOL" by Smile 2 Jannah (youtube.com/watch?v=3nJexBvb5UY) and "Tamil speaking countries in world! | ThamizhQ"
-by WHY (youtube.com/watch?v=7UQMqOkGD8M).*
+fine expression details such as the mouth shape wrong.*
 
 ![Validation clip at step 0 and step 2000](docs/images/validation-progress.jpg)
 
-*Validation clip during training. Columns: degraded input, step 0, step 2000, original. Source, CC BY: "Why Is
-Pyrocynical Wearing Makeup?" by Cold Ones Clips (youtube.com/watch?v=1rxyrZUtm_g).*
+*Validation clip during training. Columns: degraded input, step 0, step 2000, original.*
 
-### Compared with VFHQ
+**Credits (CC BY)** for the clips on this page: "FRENCH MUSLIM FOOTBALLER REFUSES TO HOLD ALCOHOL" by Smile 2 Jannah
+(youtube.com/watch?v=3nJexBvb5UY); "Tamil speaking countries in world! | ThamizhQ" by WHY
+(youtube.com/watch?v=7UQMqOkGD8M); "Why Is Pyrocynical Wearing Makeup?" by Cold Ones Clips
+(youtube.com/watch?v=1rxyrZUtm_g).
 
-VFHQ is non-commercial, so no model was trained on it here and there is no head-to-head number. What can be
-compared is the data: this dataset uses the same kind of filters (scene cuts, face size, sharpness, one dominant
-face) and has the same crop resolution (median 994 px against VFHQ's 700 to 1000 px), with about a ninth of the
-clips (1,923 against 16,827) and a licence that allows the weights to be released. That was enough to beat the
-official general-purpose Restore LoRA on faces after 3,000 steps.
-
-### Training run
+<details>
+<summary><b>Training run details</b></summary>
 
 | | |
 | --- | --- |
@@ -72,18 +224,113 @@ official general-purpose Restore LoRA on faces after 3,000 steps.
 | Hardware | 1x A100 SXM4 80 GB on vast.ai, about 3 s per step; 3.8 h for preprocessing, training and validation, 2.8 h evaluation |
 | Cost | about $6 for the GPU run, about $23 on vast.ai for the whole project including data building and smoke tests |
 
-## Why
+</details>
 
-Lightricks ships general purpose IC-LoRAs for LTX-2.5 (Detailer, Refine Details, Spatial Upscaler), but none
-made for faces, which is where viewers notice artifacts first. Video face restoration research exists
-([DicFace](https://github.com/fudan-generative-vision/DicFace), [PGTFormer](https://github.com/kepengxu/PGTFormer)),
-but none of it is packaged as an LTX IC-LoRA that drops into an existing LTX workflow.
+## FAQ and troubleshooting
 
-## How it works
+<details>
+<summary><b>It loads but nothing happens / the output ignores my video</b></summary>
 
-IC-LoRA (in-context LoRA) learns a video-to-video mapping from pairs: a **reference** clip the model conditions
-on, and the **target** clip it should produce. Here the reference is a degraded face clip and the target is the
-clean original.
+This is an IC-LoRA: the degraded video must be passed as the **reference** (`video_conditioning` in Python, the
+IC-LoRA guide node in ComfyUI). Loading it like an ordinary LoRA in a text-to-video graph does nothing useful.
+</details>
+
+<details>
+<summary><b>Can I load it without LTX-2.5?</b></summary>
+
+No. It is an adapter for the LTX-2.5 22B distilled transformer. It will not work on LTX-2.3, LTX-2 or other video
+models.
+</details>
+
+<details>
+<summary><b>Out of memory</b></summary>
+
+Use CPU offload (`OffloadMode.CPU`), which the tested setup needs even on 80 GB. Keep the clip at 512x512 and 49
+frames. Smaller GPUs are untested; ComfyUI's low-VRAM LTX-2.5 graphs are the most likely route.
+</details>
+
+<details>
+<summary><b>My whole video is 1080p, not a face crop</b></summary>
+
+The LoRA was trained on 512x512 crops around one face. Crop the face first (`ltx-face-restore curate` does this),
+restore it, and paste it back. Running it on a full frame is untested.
+</details>
+
+<details>
+<summary><b>Will there be other versions (fp8, GGUF, LTX-2.3)?</b></summary>
+
+Not yet. Only the bf16 LoRA trained on LTX-2.5 is released. Open an issue if you need another format; with the
+[reproduce](docs/reproduce.md) scripts anyone can retrain on another base.
+</details>
+
+<details>
+<summary><b>Does it work on black and white footage or children?</b></summary>
+
+Neither was in training: black and white clips and apparent children were filtered out. Results on them are
+unknown. For archive film, Lightricks' Restore LoRA is the better fit.
+</details>
+
+<details>
+<summary><b>I am in the dataset and want to be removed</b></summary>
+
+Open an issue on this repo or a discussion on the dataset page with the video ID. The clip will be removed from the
+next version.
+</details>
+
+## Dataset
+
+[`JonathanColetti/ltx-face-restore-pairs`](https://huggingface.co/datasets/JonathanColetti/ltx-face-restore-pairs)
+holds the clean clips, the degraded/clean training pairs, `CREDITS.md` for every source channel, and the build logs.
+
+Every training clip comes from a source whose license allows the trained weights to be released publicly under
+the LTX-2.x Community License, which permits commercial use. Non-commercial datasets such as VFHQ and CelebV-HQ
+are not used, even for experiments.
+
+| Source | License | Status |
+| --- | --- | --- |
+| [TalkingHead-1KH](https://github.com/tcwang0509/TalkingHead-1KH) video list | Videos CC BY 3.0, list MIT | Used in the first run: 2,899 video IDs, about half still online at 1080p and CC BY |
+| CC BY YouTube videos from [PleIAs/YouTube-Commons](https://huggingface.co/datasets/PleIAs/YouTube-Commons) | CC BY | Script ready, 14k candidate IDs; paused to stay under YouTube's rate limits |
+| Self-recorded 4K clips | Owned, with a signed [release](docs/release-form.md) | Optional, for later versions |
+| [Microsoft VCD2](https://github.com/microsoft/VCD) | CDLA-Permissive-2.0, consented participants | Optional, for later versions |
+
+Hosted datasets that were checked and not used: [FineVideo](https://huggingface.co/datasets/HuggingFaceFV/finevideo)
+is CC BY but every sampled video is 360p, too small for 512 px face targets; THVD hosts only a CSV and sells the
+videos; TalkingCelebs, CelebV-HQ and VFHQ are non-commercial.
+
+`scripts/build_dataset.py` downloads a 3-minute section of each video and curates it in parallel, backing off when
+YouTube asks for a bot check. `scripts/finalize_dataset.py` then keeps a clip only if it passes every filter below,
+each checked by eye on contact sheets of the pilot data:
+
+| Filter | Threshold | Drops |
+| --- | --- | --- |
+| License (yt-dlp metadata) | CC BY only | NonCommercial, ShareAlike, NoDerivs, standard YouTube license |
+| Face crop | at least 512 px | Anything that would need upscaling |
+| Face sharpness (Laplacian variance at 256 px) | at least 60 | Soft, out of focus or heavily compressed faces |
+| Non-rigid motion (residual after a similarity warp) | at least 5 | Slideshows and pans over still photos |
+| Zero-shot CLIP "a photo of a real person" | at least 0.5 | Cartoons, anime, game footage, posters, apparent young children |
+| Colourfulness (Hasler and Suesstrunk) | at least 5 | Black and white footage |
+| Clips per channel | at most 15 | One channel dominating the data |
+
+Test and validation splits are chosen by channel, so no person in them appears in training. VFHQ has 16,827 clips
+from about 7,000 videos; this first run is projected at about 2,000 clips. IC-LoRAs need far less data
+than training from scratch: Lightricks' Restore IC-LoRA was trained on 151 pairs.
+
+Downloading from YouTube is against YouTube's terms of service, even for CC BY videos. Licenses on YouTube are set
+by uploaders. Keep each `.info.json`, which records the license at download time.
+
+## Train your own
+
+Requires Python 3.11+, [uv](https://docs.astral.sh/uv/) and `ffmpeg` on your `PATH`.
+
+```bash
+git clone https://github.com/JonathanColetti/ltx-face-restore.git
+cd ltx-face-restore
+uv sync
+```
+
+IC-LoRA (in-context LoRA) learns a video-to-video mapping from pairs: a **reference** clip the model conditions on,
+and the **target** clip it should produce. Here the reference is a degraded face clip and the target is the clean
+original.
 
 ```mermaid
 flowchart LR
@@ -97,18 +344,6 @@ flowchart LR
 
 Each clip gets **one** set of degradation parameters for all of its frames, so the damage is consistent over time
 like real footage, instead of flickering from frame to frame. Only sensor noise is redrawn per frame.
-
-## Installation
-
-Requires Python 3.11+, [uv](https://docs.astral.sh/uv/) and `ffmpeg` on your `PATH`.
-
-```bash
-git clone https://github.com/JonathanColetti/ltx-face-restore.git
-cd ltx-face-restore
-uv sync
-```
-
-## Quickstart
 
 **1. Download source videos.** Any list of YouTube URLs or IDs works, for example the TalkingHead-1KH video list
 or CC BY entries from PleIAs/YouTube-Commons. yt-dlp saves an `.info.json` next to each video, which `curate` reads
@@ -179,7 +414,8 @@ uv run python scripts/train.py /path/to/ltx-face-restore/configs/face_restore_ic
 
 The trainer recommends an **80 GB GPU** (H100 or A100), or about 32 GB with `quantization: "int8-quanto"`.
 
-### Python API
+<details>
+<summary><b>Python API for the degradation and pair builder</b></summary>
 
 ```python
 from pathlib import Path
@@ -195,43 +431,13 @@ degraded = degrade_frame(frame, params, rng)  # frame: uint8 HxWx3 BGR
 make_pairs(Path("data/clean"), Path("data/pairs"), PairsConfig(copies=2, seed=0))
 ```
 
-## Data
+</details>
 
-Every training clip comes from a source whose license allows the trained weights to be released publicly under
-the LTX-2.x Community License, which permits commercial use. Non-commercial datasets such as VFHQ and CelebV-HQ
-are not used, even for experiments.
+## Reproduce this release
 
-| Source | License | Status |
-| --- | --- | --- |
-| [TalkingHead-1KH](https://github.com/tcwang0509/TalkingHead-1KH) video list | Videos CC BY 3.0, list MIT | Used in the first run: 2,899 video IDs, about half still online at 1080p and CC BY |
-| CC BY YouTube videos from [PleIAs/YouTube-Commons](https://huggingface.co/datasets/PleIAs/YouTube-Commons) | CC BY | Script ready, 14k candidate IDs; paused to stay under YouTube's rate limits |
-| Self-recorded 4K clips | Owned, with a signed [release](docs/release-form.md) | Optional, for later versions |
-| [Microsoft VCD2](https://github.com/microsoft/VCD) | CDLA-Permissive-2.0, consented participants | Optional, for later versions |
-
-Hosted datasets that were checked and not used: [FineVideo](https://huggingface.co/datasets/HuggingFaceFV/finevideo)
-is CC BY but every sampled video is 360p, too small for 512 px face targets; THVD hosts only a CSV and sells the
-videos; TalkingCelebs, CelebV-HQ and VFHQ are non-commercial.
-
-`scripts/build_dataset.py` downloads a 3-minute section of each video and curates it in parallel, backing off when
-YouTube asks for a bot check. `scripts/finalize_dataset.py` then keeps a clip only if it passes every filter below,
-each checked by eye on contact sheets of the pilot data:
-
-| Filter | Threshold | Drops |
-| --- | --- | --- |
-| License (yt-dlp metadata) | CC BY only | NonCommercial, ShareAlike, NoDerivs, standard YouTube license |
-| Face crop | at least 512 px | Anything that would need upscaling |
-| Face sharpness (Laplacian variance at 256 px) | at least 60 | Soft, out of focus or heavily compressed faces |
-| Non-rigid motion (residual after a similarity warp) | at least 5 | Slideshows and pans over still photos |
-| Zero-shot CLIP "a photo of a real person" | at least 0.5 | Cartoons, anime, game footage, posters, apparent young children |
-| Colourfulness (Hasler and Suesstrunk) | at least 5 | Black and white footage |
-| Clips per channel | at most 15 | One channel dominating the data |
-
-Test and validation splits are chosen by channel, so no person in them appears in training. VFHQ has 16,827 clips
-from about 7,000 videos; this first run is projected at about 2,000 clips. IC-LoRAs need far less data
-than training from scratch: Lightricks' Restore IC-LoRA was trained on 151 pairs.
-
-Downloading from YouTube is against YouTube's terms of service, even for CC BY videos. Licenses on YouTube are set
-by uploaders. Keep each `.info.json`, which records the license at download time.
+[docs/reproduce.md](docs/reproduce.md) has every command, from the video ID list to the evaluation table. The
+dataset build, training and evaluation each write their commits, package versions, seeds and stdout next to their
+outputs, and those logs are uploaded with the dataset and the model.
 
 ### Releasing the dataset
 
@@ -242,17 +448,13 @@ when the person ticked the dataset box on their release form.
 
 ## Roadmap
 
-- [x] Temporally consistent degradation pipeline
-- [x] Pair builder for videos and frame folders, with LTX shape checks
-- [x] LTX-2.5 IC-LoRA training config
-- [x] License-checked face curation for raw footage
-- [x] Dataset build, quality filters and channel-level splits (`scripts/`)
-- [x] First training run and validation videos
-- [x] Evaluation against Lightricks' Restore IC-LoRA and the degraded input: PSNR, SSIM, LPIPS, SFace identity
-      similarity and temporal flicker (`scripts/evaluate.py`)
-- [ ] Evaluation on real (not synthetic) low-quality footage, and on more test channels
+- [x] Temporally consistent degradation pipeline and pair builder
+- [x] License-checked face curation, dataset build, quality filters and channel-level splits
+- [x] First training run, evaluation against Lightricks Restore and a VFHQ-trained model
 - [x] Weights, logs and dataset on Hugging Face (private repos for now)
-- [ ] Public release and a ComfyUI workflow
+- [ ] Test and ship a ComfyUI workflow
+- [ ] Evaluation on real (not synthetic) low-quality footage, and on more test channels
+- [ ] Public release
 
 ## Development
 
@@ -269,14 +471,24 @@ on every pull request. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 This model restores the face that is already in a video. It is not trained to change who someone is. Do not use
 it to make footage of real people look more authentic than it is, for example to pass off generated or
-manipulated video as genuine.
+manipulated video as genuine, or to identify people. The LTX-2.x Community License's use restrictions apply.
+
+## License
+
+- Code: [MIT](LICENSE).
+- LoRA weights: a derivative of LTX-2.5, distributed under the
+  [LTX-2.x Community License](https://github.com/Lightricks/LTX-2/blob/main/LICENSE).
+- Dataset: clips from CC BY videos, credited in `CREDITS.md`; the processed clips are shared under CC BY with the
+  same credits.
 
 ## Acknowledgements
 
 Built on [LTX-2](https://github.com/Lightricks/LTX-2) and its `ltx-trainer` by Lightricks. Face detection uses
 [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet). The curation filters follow
 VFHQ (Xie et al., CVPR Workshops 2022) and source lists come from TalkingHead-1KH (Wang et al., CVPR 2021) and
-YouTube-Commons. Every source video is credited in the dataset's `CREDITS.md`.
+YouTube-Commons. Every source video is credited in the dataset's `CREDITS.md`. The VFHQ comparison runs
+[KEEP](https://github.com/jnjaby/KEEP) (Feng et al., ECCV 2024) for evaluation only, under its S-Lab License; its
+weights and outputs are not redistributed. The README layout follows KEEP's.
 
 ## Citation
 
