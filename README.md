@@ -32,12 +32,11 @@ clean original.
 
 ```mermaid
 flowchart LR
-    A[Clean face clips] --> B[Square crop, 512x512,<br/>49-frame windows]
-    B --> C[Clean target clips]
-    B --> D[Degrade once per clip:<br/>blur, resize, noise, JPEG, H.264]
-    D --> E[Degraded reference clips]
-    C --> F[dataset.jsonl]
-    E --> F
+    S[CC BY and consented<br/>source videos] --> A[curate: license check,<br/>scene cuts, face crop,<br/>sharpness filter]
+    A --> B[Clean 512x512,<br/>49-frame clips]
+    B --> D[make-pairs: degrade once per clip:<br/>blur, resize, noise, JPEG, H.264]
+    B --> F[dataset.jsonl]
+    D --> F
     F --> G[ltx-trainer IC-LoRA]
 ```
 
@@ -56,18 +55,49 @@ uv sync
 
 ## Quickstart
 
-**1. Check the degradation on one clip.** This writes a side-by-side video, clean on the left and degraded on the
+**1. Download source videos.** Any list of YouTube URLs or IDs works, for example the TalkingHead-1KH video list
+or CC BY entries from PleIAs/YouTube-Commons. yt-dlp saves an `.info.json` next to each video, which `curate` reads
+for the license and credits, and the filter skips anything that is not CC BY:
+
+```bash
+uvx yt-dlp -a video_ids.txt \
+  -f "bv*[height>=1080][vcodec^=avc1]/bv*[height>=1080]" \
+  --match-filters "license~='Creative Commons Attribution'" \
+  --write-info-json --download-archive data/sources/archive.txt \
+  -o "data/sources/%(id)s.%(ext)s"
+```
+
+**2. Curate clean face clips.** This keeps only CC BY videos, splits them at scene cuts, finds one dominant face
+with [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) (MIT, downloaded on first
+use), and keeps steady, sharp windows whose crop is at least 512 px, so targets are never upscaled:
+
+```bash
+uv run ltx-face-restore curate data/sources data/curated
+```
+
+```text
+data/curated/
+├── clips/<source>_f<start>.mp4   clean 512x512, 49-frame clips
+├── manifest.jsonl                source, license, crop box and scores per clip
+└── CREDITS.md                    attribution for every source video
+```
+
+The sharpness score is the Laplacian variance of the face at 256 px. Calibrate it on your footage: run once with
+`--min-sharpness 0`, look at the clips at the low end of `manifest.jsonl`, and rerun with a threshold above them.
+For your own recordings, which have no `.info.json`, pass the license for the whole folder:
+`--license "own recording, signed release"`.
+
+**3. Check the degradation on one clip.** This writes a side-by-side video, clean on the left and degraded on the
 right:
 
 ```bash
-uv run ltx-face-restore preview path/to/clip.mp4 preview.mp4 --seed 3
+uv run ltx-face-restore preview data/curated/clips/<clip>.mp4 preview.mp4 --seed 3
 ```
 
-**2. Build the training pairs.** The input folder holds clean face clips, either video files or folders of frames
-(the layout of the VFHQ zips):
+**4. Build the training pairs:**
 
 ```bash
-uv run ltx-face-restore make-pairs data/clean data/pairs --copies 2 --seed 0
+uv run ltx-face-restore make-pairs data/curated/clips data/pairs --copies 2 --seed 0
 ```
 
 ```text
@@ -78,13 +108,13 @@ data/pairs/
 └── degradations.jsonl               parameters used for each reference clip
 ```
 
-Options: `--size` (divisible by 32), `--num-frames` (8k + 1), `--fps` for folders of frames, `--caption`, and
-`--captions captions.json` to give clips their own captions.
+`make-pairs` also accepts folders of frames, and options for `--size` (divisible by 32), `--num-frames` (8k + 1),
+`--caption`, and `--captions captions.json` for per-clip captions.
 
-**3. Make validation clips.** Run `make-pairs` on held-out clips (such as VFHQ-Test) into `data/val`, then copy
-two of its reference clips to `data/val/reference/val_0.mp4` and `val_1.mp4`, the paths the config expects.
+**5. Make validation clips.** Hold out a few source videos, run `curate` and `make-pairs` on them into `data/val`,
+and copy two reference clips to `data/val/reference/val_0.mp4` and `val_1.mp4`, the paths the config expects.
 
-**4. Train.** Set the model paths in [`configs/face_restore_ic_lora.yaml`](configs/face_restore_ic_lora.yaml),
+**6. Train.** Set the model paths in [`configs/face_restore_ic_lora.yaml`](configs/face_restore_ic_lora.yaml),
 then run Lightricks' trainer from a checkout of `Lightricks/LTX-2/packages/ltx-trainer`:
 
 ```bash
@@ -112,29 +142,36 @@ make_pairs(Path("data/clean"), Path("data/pairs"), PairsConfig(copies=2, seed=0)
 
 ## Data
 
-The model is trained on [VFHQ](https://liangbinxie.github.io/projects/vfhq/) (about 15,000 high quality face clips
-from YouTube interviews).
+Every training clip comes from a source whose license allows the trained weights to be released publicly under
+the LTX-2.x Community License, which permits commercial use. Non-commercial datasets such as VFHQ and CelebV-HQ
+are not used, even for experiments.
 
-| Download | Size | Clips | Use |
-| --- | --- | --- | --- |
-| VFHQ-Test | 2.37 GB | 100 | validation and evaluation |
-| VFHQ-512 | 1.2 TB | 15,381 | training, already 512x512 |
-| VFHQ_zips | 2.8 TB | 15,204 | training, original resolution |
+| Source | License | Role |
+| --- | --- | --- |
+| [TalkingHead-1KH](https://github.com/tcwang0509/TalkingHead-1KH) video list | Videos CC BY 3.0, list MIT | Large pool of talking heads, filtered hard |
+| CC BY YouTube videos, e.g. from [PleIAs/YouTube-Commons](https://huggingface.co/datasets/PleIAs/YouTube-Commons) | CC BY | Recent 1080p and 4K footage, more identities |
+| Self-recorded 4K clips | Owned, with a signed [release](docs/release-form.md) | The sharpest targets |
+| [Microsoft VCD2](https://github.com/microsoft/VCD) | CDLA-Permissive-2.0, consented participants | Extra consented identities and evaluation |
 
-The official files are on Baidu Netdisk (metadata also on OneDrive). A first run does not need the full set: a
-few hundred clips is a reasonable start.
+The target is 2,000 to 3,000 clean clips from several hundred people. Expect `curate` to keep a small fraction of
+what you download: VFHQ kept 7.55% of its source videos with similar filters.
 
-> [!IMPORTANT]
-> VFHQ is for **non-commercial research only** and may not be redistributed. Its data never goes in this repo
-> (`data/` is git-ignored), and weights trained on it will be released for non-commercial research use only.
-> The code in this repo is MIT licensed.
+Downloading from YouTube is against YouTube's terms of service, even for CC BY videos. Licenses on YouTube are set
+by uploaders. Keep each `.info.json`, which records the license at download time.
+
+### Releasing the dataset
+
+The plan is to publish `manifest.jsonl` (source video IDs, frame ranges and crop boxes), `CREDITS.md` and the
+scripts, so anyone can rebuild the clips, as TalkingHead-1KH and VFHQ do. CC BY also allows sharing the processed
+clips with credit, so they may go on Hugging Face with a takedown contact. Self-recorded clips are shared only
+when the person ticked the dataset box on their release form.
 
 ## Roadmap
 
 - [x] Temporally consistent degradation pipeline
 - [x] Pair builder for videos and frame folders, with LTX shape checks
 - [x] LTX-2.5 IC-LoRA training config
-- [ ] Face detection and cropping for raw footage
+- [x] License-checked face curation for raw footage
 - [ ] First training run and validation videos
 - [ ] Evaluation against the Detailer IC-LoRA, DicFace and PGTFormer: PSNR, SSIM, LPIPS, ArcFace identity
       similarity and temporal consistency
@@ -159,8 +196,10 @@ manipulated video as genuine.
 
 ## Acknowledgements
 
-Built on [LTX-2](https://github.com/Lightricks/LTX-2) and its `ltx-trainer` by Lightricks, and trained on
-[VFHQ](https://liangbinxie.github.io/projects/vfhq/) (Xie et al., CVPR Workshops 2022).
+Built on [LTX-2](https://github.com/Lightricks/LTX-2) and its `ltx-trainer` by Lightricks. Face detection uses
+[YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet). The curation filters follow
+VFHQ (Xie et al., CVPR Workshops 2022) and source lists come from TalkingHead-1KH (Wang et al., CVPR 2021) and
+YouTube-Commons. Every source video is credited in the dataset's `CREDITS.md`.
 
 ## Citation
 

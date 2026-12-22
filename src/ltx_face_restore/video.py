@@ -15,7 +15,7 @@ IMAGE_SUFFIXES = frozenset({".png", ".jpg", ".jpeg", ".webp", ".bmp"})
 
 
 def is_clip(path: Path) -> bool:
-    """A video file, or a folder holding image frames (the layout of the VFHQ zips)."""
+    """A video file, or a folder holding image frames."""
     if path.is_file():
         return path.suffix.lower() in VIDEO_SUFFIXES
     return path.is_dir() and any(p.suffix.lower() in IMAGE_SUFFIXES for p in path.iterdir())
