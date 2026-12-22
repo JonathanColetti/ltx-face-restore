@@ -128,6 +128,7 @@ def quantiles(values: list[float]) -> dict[str, float]:
 def write_card(release: Path, stats: Row, args: argparse.Namespace) -> None:
     splits = stats["splits"]
     total = sum(s["clips"] for s in splits.values())
+    repo = args.repo_id or "<user>/ltx-face-restore-pairs"
     lines = [
         "---",
         "license: cc-by-3.0",
@@ -164,6 +165,21 @@ def write_card(release: Path, stats: Row, args: argparse.Namespace) -> None:
             f"| {SPLIT_SEEDS[name]} |"
             for name, s in splits.items()
         ),
+        "",
+        "## Use it",
+        "",
+        "```bash",
+        f"hf download {repo} --repo-type dataset --local-dir ltx-face-restore-pairs",
+        f'hf download {repo} --repo-type dataset --include "pairs/test/*" --local-dir ltx-face-restore-pairs',
+        "```",
+        "",
+        "`pairs/<split>/dataset.jsonl` is the video/reference/caption list that ltx-trainer's IC-LoRA",
+        "preprocessing reads, with paths relative to the split folder. `scripts/train_on_gpu.sh` in the GitHub repo",
+        "downloads this dataset, preprocesses and trains on it. To score a restoration model, run",
+        "`scripts/evaluate.py` on `pairs/test`; its first 40 clips are the published benchmark.",
+        "",
+        "The LoRA trained on this dataset is",
+        "[JonathanColetti/ltx-face-restore-ic-lora](https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora).",
         "",
         "## Layout",
         "",
@@ -220,6 +236,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--val-percent", type=int, default=2)
     parser.add_argument("--train-copies", type=int, default=2, help="degraded versions of each training clip")
     parser.add_argument("--workers", type=int, default=8)
+    parser.add_argument("--repo-id", help="Hugging Face dataset repo, for the download commands in the card")
     return parser.parse_args()
 
 
