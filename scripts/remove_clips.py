@@ -16,9 +16,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from finalize_dataset import SPLIT_SEEDS, Row, channel_of, quantiles, write_card  # noqa: E402
+from finalize_dataset import SPLIT_SEEDS, Row, channel_of, quantiles, write_card
 
-from ltx_face_restore.curate import SourceInfo, write_credits  # noqa: E402
+from ltx_face_restore.curate import SourceInfo, write_credits
 
 
 def read_jsonl(path: Path) -> list[Row]:
