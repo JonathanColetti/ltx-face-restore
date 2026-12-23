@@ -22,6 +22,9 @@ OUTPUT_REPO=${OUTPUT_REPO:-} UPLOAD_PATH=${UPLOAD_PATH:-restore-check}
 LTX_COMMIT=${LTX_COMMIT:-c3a7efb18256cba2d76cc32f5b47811d7c9ad642}
 CLIPS=${CLIPS:-4} REAL_SECONDS=${REAL_SECONDS:-8}
 SCORED=${SCORED:-1} REAL=${REAL:-1} UPSCALE=${UPSCALE:-1}
+# Left out of the published test videos: a compilation of debate footage the uploader links to elsewhere, so their
+# CC BY label may not be theirs to give.
+EXCLUDE=${EXCLUDE:-GKCxRcuLm8o}
 FINEVIDEO_SHARD=${FINEVIDEO_SHARD:-data/train-00000-of-01357.parquet}
 LORA=ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors
 WORK=${WORK:-/workspace/restore-check}
@@ -104,7 +107,7 @@ width() { ffprobe -v error -select_streams v -show_entries stream=width -of csv=
 if [ "$SCORED" = 1 ]; then
   step "1. scored: test clips placed in full frames"
   S=$RESULTS/scored
-  "${CHECK[@]}" build --pairs "$DATA/pairs/test" --out "$S" --clips "$CLIPS"
+  "${CHECK[@]}" build --pairs "$DATA/pairs/test" --out "$S" --clips "$CLIPS" --exclude $EXCLUDE
   "$CLI" restore "$S/degraded.mp4" "$S/crops.mp4" --show-crops
   timed scored "$CLI" restore "$S/degraded.mp4" "$S/restored.mp4" --models "$MODELS" --lora "$MODELS/$LORA"
   "${CHECK[@]}" extract --video "$S/restored.mp4" --meta "$S/meta.json" --out "$S/outputs"
@@ -129,7 +132,7 @@ fi
 if [ "$UPSCALE" = 1 ]; then
   step "3. upscale, scored: placed clips at 640x360"
   U=$RESULTS/upscale
-  "${CHECK[@]}" build --pairs "$DATA/pairs/test" --out "$U" --clips "$CLIPS" --shrink 2
+  "${CHECK[@]}" build --pairs "$DATA/pairs/test" --out "$U" --clips "$CLIPS" --shrink 2 --exclude $EXCLUDE
   timed upscale-scale-2 "$CLI" restore "$U/degraded.mp4" "$U/restored_x2.mp4" --models "$MODELS" \
     --lora "$MODELS/$LORA" --scale 2
   timed upscale-scale-1 "$CLI" restore "$U/degraded.mp4" "$U/restored_x1.mp4" --models "$MODELS" \

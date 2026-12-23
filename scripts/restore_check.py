@@ -48,7 +48,7 @@ def build(args: argparse.Namespace) -> None:
     for pair in pairs:
         match = re.match(r"^(.*)_f\d+_w\d+$", Path(pair["video"]).stem)
         source = match.group(1) if match else pair["video"]
-        if source not in sources:
+        if source not in sources and source not in args.exclude:
             picked.append(pair)
             sources.add(source)
         if len(picked) == args.clips:
@@ -145,6 +145,7 @@ def main() -> None:
     b.add_argument("--clips", type=int, default=4)
     b.add_argument("--fps", type=float, default=25.0)
     b.add_argument("--shrink", type=float, default=1.0, help="write degraded.mp4 this many times smaller")
+    b.add_argument("--exclude", nargs="*", default=[], help="source video ids to leave out")
     e = commands.add_parser("extract")
     e.add_argument("--video", type=Path, required=True)
     e.add_argument("--meta", type=Path, required=True)
