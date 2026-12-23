@@ -2,7 +2,9 @@
 # Check that the LoRA works in ComfyUI the way the README describes: install ComfyUI and Lightricks'
 # ComfyUI-LTXVideo nodes, download the models the LTX-2.5 V2V IC-LoRA workflow lists, load that workflow unchanged
 # in the ComfyUI frontend, swap in this LoRA and restore the first test clips. Logs peak GPU memory, the ComfyUI
-# process's peak RAM and the time per clip. With SCORE=1 it also scores the results with scripts/evaluate.py, for comparison with the Python route.
+# process's peak RAM and the time per clip. With SCORE=1 it also scores the results with scripts/evaluate.py, for
+# comparison with the Python route. With SHIPPED=1 it runs this repo's ready-made comfyui/ltx-2.5-face-restore.json
+# instead, changing only the input video and checking that every other setting is already in the file.
 #
 #   DATASET_REPO=user/ltx-face-restore-pairs LORA_REPO=user/ltx-face-restore-ic-lora LIMIT=10 SCORE=1 \
 #     scripts/run_comfyui_check.sh
@@ -13,7 +15,7 @@ OUTPUT_REPO=${OUTPUT_REPO:-} UPLOAD_PATH=${UPLOAD_PATH:-comfyui-check}
 COMFYUI_COMMIT=${COMFYUI_COMMIT:-908b255d84823bcd8449ce149bdd1ef3706a6490} LTXVIDEO_COMMIT=${LTXVIDEO_COMMIT:-ced6bad92b82f90028e1e1fd5a37527302550fc5}
 WORKFLOW=${WORKFLOW:-example_workflows/2.5/LTX-2.5_V2V_ICLoRA_Single_Stage_Distilled.json}
 LORA=ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors
-LIMIT=${LIMIT:-10} SCORE=${SCORE:-0} COMFY_ARGS=${COMFY_ARGS:-}
+LIMIT=${LIMIT:-10} SCORE=${SCORE:-0} SHIPPED=${SHIPPED:-0} COMFY_ARGS=${COMFY_ARGS:-}
 WORK=${WORK:-/workspace/comfyui-check}
 REPO_DIR=$(cd "$(dirname "$0")/.." && pwd)
 COMFY=$WORK/ComfyUI LOGS=$WORK/logs
@@ -84,11 +86,14 @@ MONITOR_PID=$!
 
 step "export the workflow's API prompt from the frontend"
 mkdir -p "$WORK/results"
-.venv/bin/python "$REPO_DIR/scripts/comfyui_check.py" export --workflow "$NODES/$WORKFLOW" --output "$WORK/results/prompt.json"
+RUN_FLAGS=() WORKFLOW_PATH=$NODES/$WORKFLOW
+if [ "$SHIPPED" = 1 ]; then RUN_FLAGS=(--as-shipped) WORKFLOW_PATH=$REPO_DIR/comfyui/ltx-2.5-face-restore.json; fi
+echo "workflow: $WORKFLOW_PATH"
+.venv/bin/python "$REPO_DIR/scripts/comfyui_check.py" export --workflow "$WORKFLOW_PATH" --output "$WORK/results/prompt.json"
 
 step "restore $LIMIT test clips"
 .venv/bin/python "$REPO_DIR/scripts/comfyui_check.py" run --prompt "$WORK/results/prompt.json" \
-  --pairs "$WORK/data/pairs/test" --comfyui "$COMFY" --output "$WORK/videos" --limit "$LIMIT"
+  --pairs "$WORK/data/pairs/test" --comfyui "$COMFY" --output "$WORK/videos" --limit "$LIMIT" "${RUN_FLAGS[@]}"
 cp "$WORK/videos/timings.jsonl" "$WORK/results/"
 # free(1) shows the whole host inside a container, so RAM is the server process's own peak (VmHWM).
 {

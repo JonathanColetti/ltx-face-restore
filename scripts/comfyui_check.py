@@ -84,8 +84,10 @@ NODES = {
 }
 
 
-def check_prompt(prompt: dict[str, Any]) -> None:
+def check_prompt(prompt: dict[str, Any], skip: frozenset[str] = frozenset()) -> None:
     for name, (key, class_type, field) in NODES.items():
+        if name in skip:
+            continue
         node = prompt.get(key)
         if node is None or node["class_type"] != class_type or field not in node["inputs"]:
             raise SystemExit(f"{name}: no {class_type}.{field} at node {key}; the workflow changed, update NODES")
@@ -134,15 +136,17 @@ def saved_files(entry: dict[str, Any]) -> list[dict[str, str]]:
 
 def run(args: argparse.Namespace) -> None:
     prompt = json.loads(args.prompt.read_text())
-    check_prompt(prompt)
+    # The ready-made workflow replaces Load Image with a blank Empty Image.
+    check_prompt(prompt, frozenset({"image"}) if args.as_shipped else frozenset())
     pairs = [json.loads(line) for line in (args.pairs / "dataset.jsonl").read_text().splitlines()][: args.limit]
     args.output.mkdir(parents=True, exist_ok=True)
-    # "use image input" is on in the shipped workflow; it is turned off, so Load Image only needs a valid file.
-    placeholder = "check_placeholder.jpg"
-    shutil.copy(
-        Path(__file__).resolve().parent.parent / "docs" / "images" / "validation-progress.jpg",
-        args.comfyui / "input" / placeholder,
-    )
+    if not args.as_shipped:
+        # Lightricks' workflow has "use image input" on; it is turned off, so Load Image only needs a valid file.
+        placeholder = "check_placeholder.jpg"
+        shutil.copy(
+            Path(__file__).resolve().parent.parent / "docs" / "images" / "validation-progress.jpg",
+            args.comfyui / "input" / placeholder,
+        )
     for index, pair in enumerate(pairs):
         stem = Path(pair["video"]).stem
         if (args.output / f"{stem}.mp4").exists():
@@ -152,14 +156,20 @@ def run(args: argparse.Namespace) -> None:
         settings: dict[str, object] = {
             "lora": args.lora,
             "lora_strength": 1.0,
-            "video": name,
             "prompt": pair["caption"],
             "enhance": False,
             "use_image": False,
-            "image": placeholder,
             "size": args.size,
             "seed": args.seed,
         }
+        if args.as_shipped:
+            # The ready-made workflow must already carry every setting: only the video is changed.
+            wrong = {k: v for k, v in settings.items() if prompt[NODES[k][0]]["inputs"][NODES[k][2]] != v}
+            if wrong:
+                raise SystemExit(f"the workflow does not have these settings: {wrong}")
+            settings = {"video": name}
+        else:
+            settings |= {"video": name, "image": placeholder}
         entry, seconds = queue(args.server, patch(prompt, settings))
         files = [f for f in saved_files(entry) if f["filename"].endswith(".mp4")]
         if len(files) != 1:
@@ -187,6 +197,7 @@ def main() -> None:
     rn.add_argument("--limit", type=int)
     rn.add_argument("--seed", type=int, default=0)
     rn.add_argument("--size", type=int, default=512, help="shorter side the source video is resized to")
+    rn.add_argument("--as-shipped", action="store_true", help="change only the video; check the rest is already set")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     if args.command == "export":

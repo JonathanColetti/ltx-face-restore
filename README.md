@@ -22,6 +22,7 @@
 
 ## News
 
+- **2026-12-23** Ready-made ComfyUI workflow: [`comfyui/ltx-2.5-face-restore.json`](comfyui/ltx-2.5-face-restore.json).
 - **2026-12-23** ComfyUI tested: Lightricks' LTX-2.5 V2V IC-LoRA workflow runs the LoRA on an A100 and on a 24 GB
   RTX 4090, with the same scores as the Python route. See [ComfyUI](#comfyui).
 - **2026-12-22** First release, v0.1: dataset, LoRA weights, evaluation against Lightricks Restore and a
@@ -65,6 +66,7 @@ From the [model repo](https://huggingface.co/JonathanColetti/ltx-face-restore-ic
 | File | Use it? |
 | --- | --- |
 | `ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors` | **Yes.** The LoRA (step 3000, 1.3 GB, ComfyUI format) |
+| `comfyui/ltx-2.5-face-restore.json` | For ComfyUI: the ready-made workflow (also in this GitHub repo) |
 | `face_restore_ic_lora/checkpoints/step_*/weights.safetensors` | Only to compare training steps; `step_03000` is the same file as above |
 | `face_restore_ic_lora/eval/`, `samples/`, `logs/`, `wandb/` | No. Evaluation, validation videos and training logs |
 
@@ -74,30 +76,39 @@ video as the IC-LoRA reference: it restores the clip you give it, it does not ge
 
 ### ComfyUI
 
-Tested with Lightricks' own workflow, unchanged apart from the settings below, on an A100 80 GB and an RTX 4090
-24 GB ([results](results/comfyui-check)).
+Use the ready-made workflow, [`comfyui/ltx-2.5-face-restore.json`](comfyui/ltx-2.5-face-restore.json): Lightricks'
+LTX-2.5 V2V IC-LoRA workflow with this LoRA and its settings already applied. Tested on an RTX 4090 24 GB and an
+A100 80 GB ([results](results/comfyui-check)).
 
 1. Install [ComfyUI](https://github.com/comfyanonymous/ComfyUI) and
-   [ComfyUI-LTXVideo](https://github.com/Lightricks/ComfyUI-LTXVideo), and open its
-   [`LTX-2.5_V2V_ICLoRA_Single_Stage_Distilled.json`](https://github.com/Lightricks/ComfyUI-LTXVideo/blob/master/example_workflows/2.5/LTX-2.5_V2V_ICLoRA_Single_Stage_Distilled.json)
-   workflow.
-2. Download every model in the workflow's **Model Links** note into the folders it shows (accept the LTX-2.5 terms
-   on Hugging Face first). You can skip the Deblur LoRA.
-3. Put `ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors` in `ComfyUI/models/loras/`.
-4. Change these settings:
+   [ComfyUI-LTXVideo](https://github.com/Lightricks/ComfyUI-LTXVideo).
+2. Drag `ltx-2.5-face-restore.json` into ComfyUI.
+3. Download every model in its **Model Links** note into the folders it shows (accept the LTX-2.5 terms on
+   Hugging Face first), including `ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors` into `ComfyUI/models/loras/`.
+4. Load your 512x512 face clip in **Load Video** and run. The result appears in **Save Video**.
 
-   | Where | Setting | Change |
-   | --- | --- | --- |
-   | **Load Models** | IC-LoRA (Deblur by default) | this LoRA, strength 1.0 |
-   | **Input Parameters** | use image input | **off** (it is on by default and feeds the Load Image still into the video) |
-   | **Input Parameters** | enhance positive prompt | leave off |
-   | **Source Video** (open the subgraph) | Resize Image/Mask, shorter side | **512** instead of 544, the training size |
-   | **Prompt (positive)** | text | the training caption, under [Python](#python) |
+<details>
+<summary>Or set up Lightricks' original workflow yourself</summary>
 
-5. Load your 512x512 face clip in **Load Video** and run. The result appears in **Save Video**.
+Open [`LTX-2.5_V2V_ICLoRA_Single_Stage_Distilled.json`](https://github.com/Lightricks/ComfyUI-LTXVideo/blob/master/example_workflows/2.5/LTX-2.5_V2V_ICLoRA_Single_Stage_Distilled.json)
+from ComfyUI-LTXVideo and change these settings (the ready-made file is exactly this):
 
-The check script, [`scripts/run_comfyui_check.sh`](scripts/run_comfyui_check.sh), does all of this on a fresh GPU
-machine: it loads the workflow in the ComfyUI frontend, applies exactly these settings and scores the results.
+| Where | Setting | Change |
+| --- | --- | --- |
+| **Load Models** | IC-LoRA (Deblur by default) | this LoRA, strength 1.0 |
+| **Input Parameters** | use image input | **off** (it is on by default and feeds the Load Image still into the video) |
+| **Input Parameters** | enhance positive prompt | leave off |
+| **Source Video** (open the subgraph) | Resize Image/Mask, shorter side | **512** instead of 544, the training size |
+| **Prompt (positive)** | text | the training caption, under [Python](#python) |
+| **Sampler** | noise seed | 0, the evaluation seed (optional) |
+| **Load Image** | image | any image file (it is not used), or replace the node with **Empty Image**: it runs even with use image input off, and fails if its file is missing |
+
+</details>
+
+[`scripts/run_comfyui_check.sh`](scripts/run_comfyui_check.sh) tests either route on a fresh GPU machine: it loads
+the workflow in the ComfyUI frontend, runs test clips and scores them. The ready-made file is built from
+Lightricks' by [`scripts/make_comfyui_workflow.py`](scripts/make_comfyui_workflow.py) and is under the LTX-2
+Community License; see [`comfyui/`](comfyui).
 
 ### Python
 
@@ -272,8 +283,10 @@ IC-LoRA guide node in ComfyUI). Loading it like an ordinary LoRA in a text-to-vi
 <details>
 <summary><b>ComfyUI: the output drifts toward a still image, or Load Image fails</b></summary>
 
-Turn off **use image input** on the **Input Parameters** node. Lightricks' workflow ships with it on, so the still
-in **Load Image** is used as the opening frame. Face restoration needs only the source video.
+Use the [ready-made workflow](comfyui/ltx-2.5-face-restore.json), which avoids both. In Lightricks' original,
+**use image input** (on the **Input Parameters** node) ships turned on, so the still in **Load Image** becomes the
+opening frame: turn it off. Load Image still runs with it off and fails if its file (`example.png` by default) is
+missing, so give it any image or replace it with an **Empty Image** node.
 </details>
 
 <details>
@@ -495,7 +508,7 @@ when the person ticked the dataset box on their release form.
 - [x] First training run, evaluation against Lightricks Restore and a VFHQ-trained model
 - [x] Weights, logs and dataset on Hugging Face (private repos for now)
 - [x] Test the LoRA in Lightricks' ComfyUI workflow (A100 and RTX 4090)
-- [ ] Ship a ready-made ComfyUI workflow with these settings applied
+- [x] Ready-made ComfyUI workflow with these settings applied
 - [ ] Evaluation on real (not synthetic) low-quality footage, and on more test channels
 - [ ] Public release
 
@@ -520,7 +533,11 @@ manipulated video as genuine, or to identify people. The LTX-2.x Community Licen
 
 - Code: [MIT](LICENSE).
 - LoRA weights: a derivative of LTX-2.5, distributed under the
-  [LTX-2.x Community License](https://github.com/Lightricks/LTX-2/blob/main/LICENSE).
+  [LTX-2.x Community License](https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x), a copy of which ships with
+  the weights. Its use restrictions (Section 4 and Attachment A) apply in full, and entities with annual revenue of
+  $10M or more need a paid license from Lightricks for any use other than a Non-Commercial Purpose.
+- ComfyUI workflow: a modified copy of Lightricks' workflow, under the LTX-2 Community License
+  ([`comfyui/LICENSE-LTX-2`](comfyui/LICENSE-LTX-2)).
 - Dataset: clips from CC BY videos, credited in `CREDITS.md`; the processed clips are shared under CC BY with the
   same credits.
 
