@@ -1,0 +1,2 @@
+peak GPU memory 23918 MiB
+peak ComfyUI process RAM 71734 MiB

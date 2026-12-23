@@ -72,3 +72,19 @@ A smoke test on any small release:
 ```bash
 DATA=/path/to/release STEPS=20 EVAL_EVERY=20 scripts/train_on_gpu.sh
 ```
+
+## 4. Baselines and the ComfyUI check (any CUDA GPU)
+
+```bash
+# KEEP, a VFHQ-trained model: scores only, uploaded under baselines/keep/
+DATASET_REPO=<user>/ltx-face-restore-pairs OUTPUT_REPO=<user>/ltx-face-restore-ic-lora scripts/run_keep_baseline.sh
+
+# Lightricks' ComfyUI workflow with this LoRA: 10 test clips, scored, uploaded under comfyui-check/
+DATASET_REPO=<user>/ltx-face-restore-pairs LORA_REPO=<user>/ltx-face-restore-ic-lora \
+  OUTPUT_REPO=<user>/ltx-face-restore-ic-lora LIMIT=10 SCORE=1 scripts/run_comfyui_check.sh
+```
+
+The ComfyUI check pins ComfyUI and ComfyUI-LTXVideo to the commits in
+[`results/comfyui-check`](../results/comfyui-check), downloads about 80 GB of models, and needs the LTX-2.5
+Hugging Face terms accepted. Some vast.ai hosts bill downloads per GB, which can cost more than the GPU time for a
+run this short; check an offer's download price first.

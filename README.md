@@ -22,6 +22,8 @@
 
 ## News
 
+- **2026-12-23** ComfyUI tested: Lightricks' LTX-2.5 V2V IC-LoRA workflow runs the LoRA on an A100 and on a 24 GB
+  RTX 4090, with the same scores as the Python route. See [ComfyUI](#comfyui).
 - **2026-12-22** First release, v0.1: dataset, LoRA weights, evaluation against Lightricks Restore and a
   VFHQ-trained model, and every log and seed needed to repeat it.
 
@@ -72,17 +74,30 @@ video as the IC-LoRA reference: it restores the clip you give it, it does not ge
 
 ### ComfyUI
 
-1. Install [ComfyUI-LTXVideo](https://github.com/Lightricks/ComfyUI-LTXVideo) and open its
-   [`LTX-2.5_V2V_ICLoRA_Single_Stage_Distilled.json`](https://github.com/Lightricks/ComfyUI-LTXVideo/blob/master/example_workflows/2.5/LTX-2.5_V2V_ICLoRA_Single_Stage_Distilled.json)
-   workflow. Let it download the LTX-2.5 models it lists.
-2. Put `ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors` in `ComfyUI/models/loras/`.
-3. In the IC-LoRA loader, swap the example LoRA (Instant Shave) for this one, at strength 1.0.
-4. Load your face video as the reference, set the prompt to the training caption below, and run.
+Tested with Lightricks' own workflow, unchanged apart from the settings below, on an A100 80 GB and an RTX 4090
+24 GB ([results](results/comfyui-check)).
 
-> [!NOTE]
-> The ComfyUI route has not been tested with this LoRA yet. The file is the Comfy-format adapter that ltx-trainer
-> writes, and the Python route below is what produced every number on this page. If it fails in ComfyUI, please
-> open an issue with the error.
+1. Install [ComfyUI](https://github.com/comfyanonymous/ComfyUI) and
+   [ComfyUI-LTXVideo](https://github.com/Lightricks/ComfyUI-LTXVideo), and open its
+   [`LTX-2.5_V2V_ICLoRA_Single_Stage_Distilled.json`](https://github.com/Lightricks/ComfyUI-LTXVideo/blob/master/example_workflows/2.5/LTX-2.5_V2V_ICLoRA_Single_Stage_Distilled.json)
+   workflow.
+2. Download every model in the workflow's **Model Links** note into the folders it shows (accept the LTX-2.5 terms
+   on Hugging Face first). You can skip the Deblur LoRA.
+3. Put `ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors` in `ComfyUI/models/loras/`.
+4. Change these settings:
+
+   | Where | Setting | Change |
+   | --- | --- | --- |
+   | **Load Models** | IC-LoRA (Deblur by default) | this LoRA, strength 1.0 |
+   | **Input Parameters** | use image input | **off** (it is on by default and feeds the Load Image still into the video) |
+   | **Input Parameters** | enhance positive prompt | leave off |
+   | **Source Video** (open the subgraph) | Resize Image/Mask, shorter side | **512** instead of 544, the training size |
+   | **Prompt (positive)** | text | the training caption, under [Python](#python) |
+
+5. Load your 512x512 face clip in **Load Video** and run. The result appears in **Save Video**.
+
+The check script, [`scripts/run_comfyui_check.sh`](scripts/run_comfyui_check.sh), does all of this on a fresh GPU
+machine: it loads the workflow in the ComfyUI frontend, applies exactly these settings and scores the results.
 
 ### Python
 
@@ -149,9 +164,11 @@ The input should look like the training clips: a square crop around one face, re
 
 | Hardware | Status |
 | --- | --- |
-| A100 80 GB, CPU offload | **Tested.** About 95 s per 49-frame clip. Without offload, bf16 22B plus the fused rank-128 LoRA runs out of memory |
-| H100 80 GB | Expected to work the same way, faster; not tested |
-| 24 GB and smaller | Not tested. ComfyUI's LTX-2.5 graphs default to low-VRAM settings and may fit; reports welcome |
+| RTX 4090 24 GB, ComfyUI | **Tested.** About 15 s per 49-frame clip after a first run of about 85 s that loads the models. ComfyUI streams the weights from system RAM: the process peaked at 71 GB of RAM on a 108 GB machine |
+| A100 80 GB, ComfyUI | **Tested.** About 18 s per clip after a first run of about 60 s |
+| A100 80 GB, Python, CPU offload | **Tested.** About 95 s per clip. Without offload, bf16 22B plus the fused rank-128 LoRA runs out of memory |
+| H100 80 GB | Expected to work, faster; not tested |
+| Under 24 GB VRAM, or less system RAM | Not tested; ComfyUI may still run it, more slowly. Reports welcome |
 
 Linux, Windows and macOS make no difference to the weights: anything that runs LTX-2.5 can load them.
 
@@ -180,6 +197,23 @@ The test damage is synthetic and drawn from the same ranges as training, which f
 for a different job. Per-clip scores, the resolved config and the environment are in
 [results/first-run](results/first-run).
 
+### ComfyUI gives the same results
+
+The first 10 test clips were restored again through Lightricks' ComfyUI workflow
+([`scripts/run_comfyui_check.sh`](scripts/run_comfyui_check.sh), settings as in [ComfyUI](#comfyui)) and scored
+with the same code:
+
+| Same 10 clips | PSNR ↑ | SSIM ↑ | LPIPS ↓ | Identity ↑ | Flicker ↓ |
+| --- | --- | --- | --- | --- | --- |
+| Degraded input | 29.10 | 0.847 | 0.228 | 0.920 | 3.41 |
+| Ours, step 3000, Python route | 30.16 | 0.891 | 0.080 | 0.929 | 2.42 |
+| Ours, step 3000, ComfyUI | 30.17 | 0.902 | 0.068 | 0.930 | 2.43 |
+
+ComfyUI scored slightly better on LPIPS for all 10 clips. The cause is not isolated: the two routes are separate
+implementations with different noise, and ComfyUI used the clip's own frame rate (30 fps) where the Python
+evaluation passed 25. These 10 clips come from 2 of the 12 test channels.
+Details, timings and memory: [results/comfyui-check](results/comfyui-check).
+
 ### Compared with a model trained on VFHQ
 
 VFHQ is non-commercial, so it was not used for training here. To compare against VFHQ-level results anyway,
@@ -192,8 +226,8 @@ background with Real-ESRGAN.
 This LoRA beats it on every metric. KEEP sharpens strongly (LPIPS 0.156, well below the input's 0.275) but changes
 faces: identity falls to 0.838, below the degraded input, and it sometimes removes thin details such as rimless
 glasses. Two caveats: KEEP is a 4x super-resolution model and these inputs are 512 px clips degraded with this
-repo's recipe, not VFHQ's; and KEEP is much smaller and faster (about 45 s per clip on an RTX 4090, against about
-95 s on an A100 for this LoRA). Scores and environment: [results/keep-vfhq](results/keep-vfhq).
+repo's recipe, not VFHQ's; and KEEP is a far smaller model that needs much less memory (its 45 s per clip on an
+RTX 4090 includes loading its models for every clip). Scores and environment: [results/keep-vfhq](results/keep-vfhq).
 
 The data itself compares as follows: the same kind of filters (scene cuts, face size, sharpness, one dominant face),
 the same crop resolution (median 994 px against VFHQ's 700 to 1000 px), about a ninth of the clips (1,923 against
@@ -236,6 +270,13 @@ IC-LoRA guide node in ComfyUI). Loading it like an ordinary LoRA in a text-to-vi
 </details>
 
 <details>
+<summary><b>ComfyUI: the output drifts toward a still image, or Load Image fails</b></summary>
+
+Turn off **use image input** on the **Input Parameters** node. Lightricks' workflow ships with it on, so the still
+in **Load Image** is used as the opening frame. Face restoration needs only the source video.
+</details>
+
+<details>
 <summary><b>Can I load it without LTX-2.5?</b></summary>
 
 No. It is an adapter for the LTX-2.5 22B distilled transformer. It will not work on LTX-2.3, LTX-2 or other video
@@ -245,8 +286,9 @@ models.
 <details>
 <summary><b>Out of memory</b></summary>
 
-Use CPU offload (`OffloadMode.CPU`), which the tested setup needs even on 80 GB. Keep the clip at 512x512 and 49
-frames. Smaller GPUs are untested; ComfyUI's low-VRAM LTX-2.5 graphs are the most likely route.
+In ComfyUI, a 24 GB card works (tested on an RTX 4090), but it needs a lot of system RAM: the ComfyUI process
+peaked at 71 GB. In Python, use CPU offload (`OffloadMode.CPU`), which the tested setup needs even on 80 GB. Either
+way, keep the clip at 512x512 and 49 frames.
 </details>
 
 <details>
@@ -452,7 +494,8 @@ when the person ticked the dataset box on their release form.
 - [x] License-checked face curation, dataset build, quality filters and channel-level splits
 - [x] First training run, evaluation against Lightricks Restore and a VFHQ-trained model
 - [x] Weights, logs and dataset on Hugging Face (private repos for now)
-- [ ] Test and ship a ComfyUI workflow
+- [x] Test the LoRA in Lightricks' ComfyUI workflow (A100 and RTX 4090)
+- [ ] Ship a ready-made ComfyUI workflow with these settings applied
 - [ ] Evaluation on real (not synthetic) low-quality footage, and on more test channels
 - [ ] Public release
 

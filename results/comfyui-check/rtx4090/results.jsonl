@@ -1,0 +1,6 @@
+{"method": "degraded", "clip": "clean/3nJexBvb5UY_f6372_w0.mp4", "psnr": 32.017154932788, "ssim": 0.9501610020545195, "lpips": 0.10376375487872533, "identity": 0.9819767439281273, "flicker": 2.0780868530273438}
+{"method": "degraded", "clip": "clean/3nJexBvb5UY_f7424_w0.mp4", "psnr": 24.200925878948315, "ssim": 0.736936664454747, "lpips": 0.27423088465418133, "identity": 0.7848876489060785, "flicker": 3.7837600708007812}
+{"method": "degraded", "clip": "clean/3nJexBvb5UY_f8224_w0.mp4", "psnr": 25.463244080755853, "ssim": 0.8213566112517705, "lpips": 0.3393658186708178, "identity": 0.8915184089131613, "flicker": 4.601624488830566}
+{"method": "comfyui", "clip": "clean/3nJexBvb5UY_f6372_w0.mp4", "psnr": 30.519851393449393, "ssim": 0.9038224996204248, "lpips": 0.05607813649943897, "identity": 0.9682573301879448, "flicker": 2.527330160140991}
+{"method": "comfyui", "clip": "clean/3nJexBvb5UY_f7424_w0.mp4", "psnr": 26.797831117470846, "ssim": 0.8519965875217254, "lpips": 0.12462296656199864, "identity": 0.8101949106151584, "flicker": 3.3005993366241455}
+{"method": "comfyui", "clip": "clean/3nJexBvb5UY_f8224_w0.mp4", "psnr": 28.464462127351055, "ssim": 0.8880470608367417, "lpips": 0.07085104233452252, "identity": 0.9297845070793025, "flicker": 3.0100016593933105}
