@@ -1,0 +1,1 @@
+peak GPU memory 7251 MiB

@@ -1,0 +1,8 @@
+{"method": "degraded", "clip": "clean/3nJexBvb5UY_f6372_w0.mp4", "psnr": 32.017154932788, "ssim": 0.9501610020545195, "lpips": 0.10376376445804324, "identity": 0.9819767439281273, "flicker": 2.0780868530273438}
+{"method": "degraded", "clip": "clean/7UQMqOkGD8M_f3056_w0.mp4", "psnr": 29.002042753737186, "ssim": 0.8605752922295461, "lpips": 0.18774416616984776, "identity": 0.909103376972366, "flicker": 2.9238288402557373}
+{"method": "degraded", "clip": "clean/GKCxRcuLm8o_f2264_w0.mp4", "psnr": 26.642982445931313, "ssim": 0.775005501318544, "lpips": 0.3459046993936811, "identity": 0.9201737932919256, "flicker": 5.031533241271973}
+{"method": "degraded", "clip": "clean/KqygzQmEuhA_f1068_w0.mp4", "psnr": 26.982108422793544, "ssim": 0.752955445572014, "lpips": 0.48163395268576487, "identity": 0.9207002021679583, "flicker": 6.455849647521973}
+{"method": "restore-command", "clip": "clean/3nJexBvb5UY_f6372_w0.mp4", "psnr": 28.470692751908736, "ssim": 0.9080102069609863, "lpips": 0.08465955087116786, "identity": 0.9729298820565216, "flicker": 2.548525094985962}
+{"method": "restore-command", "clip": "clean/7UQMqOkGD8M_f3056_w0.mp4", "psnr": 27.392813754089637, "ssim": 0.8389618886094623, "lpips": 0.14617630200726645, "identity": 0.9191332563577979, "flicker": 2.9759340286254883}
+{"method": "restore-command", "clip": "clean/GKCxRcuLm8o_f2264_w0.mp4", "psnr": 26.306167638165363, "ssim": 0.8301765297904148, "lpips": 0.18390709374632155, "identity": 0.9529086512410696, "flicker": 3.5258102416992188}
+{"method": "restore-command", "clip": "clean/KqygzQmEuhA_f1068_w0.mp4", "psnr": 25.902871380422827, "ssim": 0.7423198662903232, "lpips": 0.28206866128104074, "identity": 0.9365424712467737, "flicker": 5.118660926818848}

@@ -90,7 +90,9 @@ S=$RESULTS/scored
 timed scored "$CLI" restore "$S/degraded.mp4" "$S/restored.mp4" --models "$MODELS" --lora "$MODELS/$LORA"
 "$PY" "$REPO_DIR/scripts/restore_check.py" extract --video "$S/restored.mp4" --meta "$S/meta.json" --out "$S/outputs"
 "$PY" "$REPO_DIR/scripts/restore_check.py" stack "$S/degraded.mp4" "$S/restored.mp4" "$S/side_by_side.mp4"
-(cd "$S" && "$PY" "$REPO_DIR/scripts/evaluate.py" --pairs subset --output eval --outputs restore-command=outputs)
+# lpips ships weights in the old torch.save format, which torch 2.6+ refuses to load by default
+(cd "$S" && TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD=1 "$PY" "$REPO_DIR/scripts/evaluate.py" --pairs subset --output eval \
+  --outputs restore-command=outputs)
 
 step "2. real footage: FineVideo"
 R=$RESULTS/real

@@ -1,6 +1,7 @@
 import json
 import shutil
 import subprocess
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -35,7 +36,7 @@ class FixedDetector:
     def __init__(self, faces: list[Box]) -> None:
         self.faces = faces
 
-    def detect(self, frame: Frame) -> list[Box]:
+    def detect(self, frame: Frame) -> list[Box]:  # noqa: ARG002 - same faces in every frame
         return list(self.faces)
 
 
@@ -48,7 +49,7 @@ def test_windows_cover_every_frame_and_overlap(length: int, window: int, overlap
     starts = plan_windows(length, window, overlap)
     assert starts[0] == 0
     assert min(length, starts[-1] + window) == length
-    for a, b in zip(starts, starts[1:], strict=False):
+    for a, b in pairwise(starts):
         assert b > a
         assert a + window - b >= overlap
 

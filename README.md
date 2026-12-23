@@ -23,6 +23,8 @@
 
 ## News
 
+- **23 Dec 2026** New `restore` command: give it a whole video and it finds the face, restores it in 2 second pieces
+  and pastes it back, keeping the audio. Tested on an A100. See [Restore a whole video](#restore-a-whole-video).
 - **23 Dec 2026** A ComfyUI workflow, ready to use: [`comfyui/ltx-2.5-face-restore.json`](comfyui/ltx-2.5-face-restore.json).
 - **23 Dec 2026** Tested in ComfyUI. The LTX-2.5 V2V IC-LoRA workflow from Lightricks runs the LoRA on an A100 and on
   a 24 GB RTX 4090, with the same scores as the Python route. See [ComfyUI](#comfyui).
@@ -33,6 +35,7 @@
 
 - [Highlights](#highlights)
 - [Quick start: restore a video](#quick-start-restore-a-video)
+  - [Restore a whole video](#restore-a-whole-video)
   - [ComfyUI](#comfyui)
   - [Which file do I download?](#which-file-do-i-download)
   - [Python](#python)
@@ -61,8 +64,70 @@
 
 ## Quick start: restore a video
 
-This uses ComfyUI, the tested route. You need an NVIDIA GPU with 24 GB or more, about 80 GB of disk for the models,
-and plenty of system RAM (the tested run peaked at 71 GB).
+There are two ways to run it. Both need about 80 GB of disk for the models and plenty of system RAM.
+
+| | `restore` command | ComfyUI |
+| --- | --- | --- |
+| Input | any video | one 512x512 clip of a face, 49 frames |
+| Finds, crops and pastes back the face | yes | no, you crop it yourself |
+| Tested on | A100 80 GB | RTX 4090 24 GB, A100 80 GB |
+| Speed | about 60 s per 2 seconds of video (A100) | about 15 s per clip (RTX 4090) |
+
+### Restore a whole video
+
+**1. Accept the terms** on [Lightricks/LTX-2.5](https://huggingface.co/Lightricks/LTX-2.5) and on
+[this LoRA](https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora). Both approve you instantly
+([why this LoRA asks](#license)). Then log in:
+
+```bash
+pip install -U huggingface_hub
+hf auth login
+```
+
+**2. Install the Lightricks pipelines and this package:**
+
+```bash
+git clone https://github.com/Lightricks/LTX-2
+cd LTX-2
+uv sync
+uv pip install git+https://github.com/JonathanColetti/ltx-face-restore
+```
+
+Tested with LTX-2 `c3a7efb`. There, `uv sync` failed on an optional `natten` extra whose package index was down.
+[`scripts/run_restore_check.sh`](scripts/run_restore_check.sh) removes that extra before syncing.
+
+**3. Download the models** into `models` (about 75 GB):
+
+```bash
+hf download Lightricks/LTX-2.5 --local-dir models \
+  diffusion_models/ltx-2.5-22b-distilled-transformer-bf16.safetensors \
+  vae/ltx-2.5-video-vae-bf16.safetensors \
+  vae/ltx-2.5-audio-vae-bf16.safetensors \
+  latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors \
+  text_encoders/gemma4-12b-with-proj-ltx-2.5-bf16.safetensors
+hf download JonathanColetti/ltx-face-restore-ic-lora ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors --local-dir models
+```
+
+**4. Check which face it will restore.** This draws the face crops on your video, in seconds and without a GPU:
+
+```bash
+uv run ltx-face-restore restore my_video.mp4 crops.mp4 --show-crops
+```
+
+**5. Restore it:**
+
+```bash
+uv run ltx-face-restore restore my_video.mp4 restored.mp4 --models models --lora models/ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors
+```
+
+Good to know:
+
+- **One face per shot.** It splits the video at scene cuts and follows the face that is largest when it first
+  appears. Shots where it finds that face in less than half the frames are left as they are.
+- **The output keeps your resolution.** On low resolution video the restored face is shrunk back down, so a 360p
+  video gets cleaner but not much sharper.
+- **Tested end to end** on test clips inside full frames and on a real 360p video. It scores a little below running
+  the LoRA on face clips directly. See [results/restore-check](results/restore-check).
 
 ### ComfyUI
 
@@ -110,8 +175,7 @@ ffmpeg -i my_video.mp4 -vf "crop=600:600:340:60,scale=512:512,fps=25" -frames:v 
   -c:v libx264 -pix_fmt yuv420p input/face_512.mp4
 ```
 
-If your video is 1080p and the face is large, `ltx-face-restore curate` can find and crop the face for you (see
-[Train your own](#train-your-own)).
+Or skip this: the [`restore` command](#restore-a-whole-video) finds and crops the face for you.
 
 **5. Run it.**
 
@@ -252,6 +316,7 @@ writer.release()
 | RTX 4090 24 GB, ComfyUI | Tested | ~15 s (first clip ~85 s) | Needs lots of system RAM: peaked at 71 GB |
 | A100 80 GB, ComfyUI | Tested | ~18 s (first clip ~60 s) | |
 | A100 80 GB, Python | Tested | ~95 s | Needs CPU offload, or it runs out of memory |
+| A100 80 GB, `restore` command | Tested | ~60 s per 49 frames | 7.3 GB of GPU memory with CPU offload |
 | H100 80 GB | Not tested | | Expected to work, faster |
 | Under 24 GB VRAM or less RAM | Not tested | | ComfyUI may still run it, more slowly. Reports welcome |
 
@@ -373,8 +438,11 @@ No. It is an adapter for the LTX-2.5 22B distilled model only, not LTX-2.3, LTX-
 ComfyUI runs it on a 24 GB card but needs about 71 GB of system RAM. In Python, use `OffloadMode.CPU`, which even
 80 GB cards need. Either way, keep clips at 512x512 and 49 frames.
 
-**My video is a full 1080p frame, not a face crop.**
-Crop the face first (`ltx-face-restore curate` does this), restore it, and paste it back. Full frames are untested.
+**My video is a full frame, not a face crop.**
+Use the [`restore` command](#restore-a-whole-video). It finds the face, restores it and pastes it back.
+
+**Can it restore several people at once?**
+Not yet. The `restore` command restores one face per shot, the largest when it first appears.
 
 **Will there be fp8, GGUF or LTX-2.3 versions?**
 Not yet. Only the bf16 LTX-2.5 LoRA is out. Open an issue if you need one, or retrain with [the reproduce
@@ -564,7 +632,10 @@ outputs, and those logs are uploaded with the dataset and the model.
 - [x] Weights, logs and dataset on Hugging Face (private repos for now)
 - [x] Test the LoRA in the Lightricks ComfyUI workflow (A100 and RTX 4090)
 - [x] A ComfyUI workflow with these settings already applied
+- [x] A `restore` command for whole videos, tested on an A100
 - [ ] Evaluation on real (not synthetic) low quality footage, and on more test channels
+- [ ] Output at a higher resolution than the input, so low resolution video gets sharper
+- [ ] More than one face per shot
 - [ ] Public release
 
 ## Development

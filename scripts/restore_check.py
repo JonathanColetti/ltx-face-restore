@@ -1,11 +1,11 @@
 """Helpers for scripts/run_restore_check.sh, which tests `ltx-face-restore restore` on whole videos.
 
-    build     place held-out test clips in 1280x720 frames, each played forwards then backwards so a shot spans
-              three 49-frame windows, with a cut between shots. Writes degraded.mp4, clean.mp4, meta.json and a
-              pairs subset for evaluate.py.
-    extract   cut the first 49 frames of each placed clip back out of a restored video, for evaluate.py --outputs.
-    finevideo pick the first talking-face video in a FineVideo shard and trim it.
-    stack     put two videos side by side.
+build     place held-out test clips in 1280x720 frames, each played forwards then backwards so a shot spans
+          three 49-frame windows, with a cut between shots. Writes degraded.mp4, clean.mp4, meta.json and a
+          pairs subset for evaluate.py.
+extract   cut the first 49 frames of each placed clip back out of a restored video, for evaluate.py --outputs.
+finevideo pick the first talking-face video in a FineVideo shard and trim it.
+stack     put two videos side by side.
 """
 
 import argparse
