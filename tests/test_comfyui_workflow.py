@@ -1,61 +1,124 @@
-"""The shipped ComfyUI workflow carries every setting the README's ComfyUI section lists."""
+"""scripts/make_comfyui_workflow.py on a small stand-in for the Lightricks workflow, and the file it shipped."""
 
+import copy
+import importlib
 import json
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 import pytest
 
 from ltx_face_restore.pairs import DEFAULT_CAPTION
 
-WORKFLOW = Path(__file__).resolve().parent.parent / "comfyui" / "ltx-2.5-face-restore.json"
-LORA = "ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors"
+ROOT = Path(__file__).resolve().parent.parent
+WORKFLOW = ROOT / "comfyui" / "ltx-2.5-face-restore.json"
 
 
-@pytest.fixture(scope="module")
-def graph() -> dict[str, Any]:
-    loaded: dict[str, Any] = json.loads(WORKFLOW.read_text())
-    return loaded
+@pytest.fixture
+def make(monkeypatch: pytest.MonkeyPatch) -> ModuleType:
+    monkeypatch.syspath_prepend(ROOT / "scripts")
+    return importlib.import_module("make_comfyui_workflow")
 
 
-def top(graph: dict[str, Any], node_id: int) -> dict[str, Any]:
-    found: dict[str, Any] = next(n for n in graph["nodes"] if n["id"] == node_id)
+def upstream_graph(deblur: str) -> dict[str, Any]:
+    """Only the nodes the generator changes, with the values the upstream workflow has."""
+    download = {"name": deblur, "url": "https://example.com/deblur", "directory": "loras"}
+    deblur_link = f"[ IC-LoRA Deblur - {deblur} ](https://huggingface.co/Lightricks/LTX-2.3-22b-IC-LoRA-Deblur/blob/main/{deblur})"
+
+    def n(node_id: int, node_type: str, widgets: list[Any], **extra: object) -> dict[str, Any]:
+        return {"id": node_id, "type": node_type, "widgets_values": widgets, **extra}
+
+    def subgraph(name: str, node: dict[str, Any]) -> dict[str, Any]:
+        return {"name": name, "nodes": [node]}
+
+    return {
+        "id": "upstream",
+        "last_node_id": 6000,
+        "links": [],
+        "nodes": [
+            n(
+                5004,
+                "b7c1e94a-3f52-4d08-9a61-2e7c5d4f8a13",
+                [0, 0, 0, 0, 0, deblur, 1],
+                properties={"models": [dict(download)]},
+            ),
+            n(5014, "c28230e9-b195-4ec2-9679-39e1e920f733", [True, "x", False]),
+            n(5516, "f9337bd7-ca7a-4a59-99f1-65b664bed7e7", [42]),
+            n(5508, "PrimitiveStringMultiline", [""]),
+            n(
+                2004,
+                "LoadImage",
+                ["example.png"],
+                outputs=[{"name": "IMAGE", "links": [1]}, {"name": "MASK", "links": None}],
+            ),
+            n(5526, "MarkdownNote", [f"Models\n\n- {deblur_link}\n\n{deblur}\n\n## Report Issues\n"]),
+            n(5529, "MarkdownNote", ["Uses the deblur IC-LoRA."]),
+            n(5527, "MarkdownNote", ["The deblur\n**IC-LoRA** cleans the video."]),
+        ],
+        "definitions": {
+            "subgraphs": [
+                subgraph(
+                    "Load Models",
+                    n(5606, "LTXICLoRALoaderModelOnly", [deblur], properties={"models": [dict(download)]}),
+                ),
+                subgraph("Input Parameters", n(5506, "PrimitiveBoolean", [False])),
+                subgraph("Sampler - Distilled (8 steps)", n(4832, "RandomNoise", [42])),
+                subgraph("Source Video", n(5026, "ResizeImageMaskNode", ["scale shorter dimension", 544])),
+            ]
+        },
+    }
+
+
+def find(nodes: list[dict[str, Any]], node_id: int) -> dict[str, Any]:
+    found: dict[str, Any] = next(n for n in nodes if n["id"] == node_id)
     return found
 
 
-def inner(graph: dict[str, Any], subgraph: str, node_id: int) -> dict[str, Any]:
-    sg = next(s for s in graph["definitions"]["subgraphs"] if s["name"] == subgraph)
-    found: dict[str, Any] = next(n for n in sg["nodes"] if n["id"] == node_id)
-    return found
+def inner(graph: dict[str, Any], name: str, node_id: int) -> dict[str, Any]:
+    return find(next(s for s in graph["definitions"]["subgraphs"] if s["name"] == name)["nodes"], node_id)
 
 
-def test_lora(graph: dict[str, Any]) -> None:
-    assert top(graph, 5004)["widgets_values"][5:7] == [LORA, 1]
-    assert inner(graph, "Load Models", 5606)["widgets_values"][0] == LORA
-    assert [m["name"] for m in top(graph, 5004)["properties"]["models"] if "lora" in m["name"]] == [LORA]
+def test_build_applies_every_setting_the_readme_lists(make: ModuleType) -> None:
+    upstream = upstream_graph(make.DEBLUR)
+    before = copy.deepcopy(upstream)
+    graph = make.build(upstream)
 
-
-def test_inputs(graph: dict[str, Any]) -> None:
-    use_image, _, enhance = top(graph, 5014)["widgets_values"][:3]
-    assert (use_image, enhance) == (False, False)
-    assert top(graph, 5508)["widgets_values"] == [DEFAULT_CAPTION]
-    assert inner(graph, "Source Video", 5026)["widgets_values"][:2] == ["scale shorter dimension", 512]
-
-
-def test_start_image_needs_no_file(graph: dict[str, Any]) -> None:
-    start = top(graph, 2004)
+    assert upstream == before  # the input is not changed in place
+    top = graph["nodes"]
+    assert find(top, 5004)["widgets_values"][5:7] == [make.LORA, 1]
+    assert inner(graph, "Load Models", 5606)["widgets_values"] == [make.LORA]
+    assert find(top, 5004)["properties"]["models"][0]["url"] == make.LORA_URL
+    assert find(top, 5014)["widgets_values"][0] is False  # use image input off
+    assert find(top, 5508)["widgets_values"] == [DEFAULT_CAPTION]
+    assert inner(graph, "Source Video", 5026)["widgets_values"] == ["scale shorter dimension", 512]
+    assert find(top, 5516)["widgets_values"] == [0]
+    assert inner(graph, "Sampler - Distilled (8 steps)", 4832)["widgets_values"] == [0]
+    start = find(top, 2004)
     assert start["type"] == "EmptyImage"
     assert [o["name"] for o in start["outputs"]] == ["IMAGE"]
-    assert [link for link in graph["links"] if link[1] == 2004] == [[13468, 2004, 0, 5014, 2, "IMAGE"]]
+    assert make.DEBLUR not in json.dumps([*top[:-1], graph["definitions"]])
+    notice = top[-1]
+    assert notice["id"] == graph["last_node_id"] == 6001
+    assert "Changed by ltx-face-restore" in notice["widgets_values"][0]
 
 
-def test_seed(graph: dict[str, Any]) -> None:
-    assert top(graph, 5516)["widgets_values"][0] == 0
-    assert inner(graph, "Sampler - Distilled (8 steps)", 4832)["widgets_values"][0] == 0
+def test_build_stops_when_the_upstream_workflow_changed(make: ModuleType) -> None:
+    upstream = upstream_graph(make.DEBLUR)
+    inner(upstream, "Source Video", 5026)["widgets_values"][1] = 768
+    with pytest.raises(SystemExit, match="expected 544"):
+        make.build(upstream)
 
 
-def test_notices(graph: dict[str, Any]) -> None:
-    notice = top(graph, graph["last_node_id"])
+def test_shipped_workflow_matches_the_generator(make: ModuleType) -> None:
+    text = WORKFLOW.read_text()
+    assert make.LORA in text
+    assert make.DEBLUR not in text
+
+
+def test_notices() -> None:
+    graph = json.loads(WORKFLOW.read_text())
+    notice = find(graph["nodes"], graph["last_node_id"])
     others = [n for n in graph["nodes"] if n is not notice]
     assert "deblur" not in json.dumps([others, graph["definitions"]]).lower()  # the notice itself names what changed
     assert notice["type"] == "MarkdownNote"

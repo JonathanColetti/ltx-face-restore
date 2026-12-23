@@ -10,6 +10,9 @@
 #     scripts/run_comfyui_check.sh
 set -euo pipefail
 
+# Run outputs go to their own branch of OUTPUT_REPO, so its main branch holds only the LoRA, workflow and card.
+RUNS_BRANCH=${RUNS_BRANCH:-runs}
+
 DATASET_REPO=${DATASET_REPO:?set DATASET_REPO} LORA_REPO=${LORA_REPO:?set LORA_REPO}
 OUTPUT_REPO=${OUTPUT_REPO:-} UPLOAD_PATH=${UPLOAD_PATH:-comfyui-check}
 COMFYUI_COMMIT=${COMFYUI_COMMIT:-908b255d84823bcd8449ce149bdd1ef3706a6490} LTXVIDEO_COMMIT=${LTXVIDEO_COMMIT:-ced6bad92b82f90028e1e1fd5a37527302550fc5}
@@ -34,9 +37,9 @@ upload() {
   [ -n "${SERVER_PID:-}" ] && kill "$SERVER_PID" 2> /dev/null || true
   [ -n "$OUTPUT_REPO" ] || return 0
   step "upload to $OUTPUT_REPO/$UPLOAD_PATH (exit status $status)"
-  hf upload "$OUTPUT_REPO" "$WORK/results" "$UPLOAD_PATH" --exclude "models/*" --commit-message "ComfyUI check results" \
+  hf upload --revision "$RUNS_BRANCH" "$OUTPUT_REPO" "$WORK/results" "$UPLOAD_PATH" --exclude "models/*" --commit-message "ComfyUI check results" \
     || true
-  hf upload "$OUTPUT_REPO" "$LOGS" "$UPLOAD_PATH/logs" --commit-message "ComfyUI check logs" || true
+  hf upload --revision "$RUNS_BRANCH" "$OUTPUT_REPO" "$LOGS" "$UPLOAD_PATH/logs" --commit-message "ComfyUI check logs" || true
 }
 trap upload EXIT
 

@@ -40,8 +40,11 @@ PROMPTS = (
 
 def middle_frame(path: Path) -> np.ndarray:
     capture = cv2.VideoCapture(str(path))
-    capture.set(cv2.CAP_PROP_POS_FRAMES, int(capture.get(cv2.CAP_PROP_FRAME_COUNT)) // 2)
-    ok, frame = capture.read()
+    try:
+        capture.set(cv2.CAP_PROP_POS_FRAMES, int(capture.get(cv2.CAP_PROP_FRAME_COUNT)) // 2)
+        ok, frame = capture.read()
+    finally:
+        capture.release()
     if not ok:
         raise ValueError(f"cannot read {path}")
     return np.asarray(frame)

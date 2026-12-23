@@ -111,12 +111,13 @@ hf auth login
 ```bash
 git clone https://github.com/Lightricks/LTX-2
 cd LTX-2
+git checkout c3a7efb
+# LTX-2 lists an optional natten extra whose package index is down, which stops uv sync. Drop it:
+curl -fsSLO https://raw.githubusercontent.com/JonathanColetti/ltx-face-restore/main/scripts/drop_natten.py
+python3 drop_natten.py packages/ltx-core/pyproject.toml
 uv sync
 uv pip install git+https://github.com/JonathanColetti/ltx-face-restore
 ```
-
-Tested with LTX-2 `c3a7efb`. There, `uv sync` failed on an optional `natten` extra whose package index was down.
-[`scripts/run_restore_check.sh`](scripts/run_restore_check.sh) removes that extra before syncing.
 
 **3. Download the models** into `models` (about 75 GB):
 
@@ -150,8 +151,9 @@ Good to know:
   model works at (at most 4x, and at most 3840 px wide), so the restored detail is kept. Only the face gets new
   detail. The rest of the frame is enlarged with ordinary resizing. Without it, the output keeps your resolution and
   a 360p video gets cleaner but not much sharper. You can also give a number, such as `--scale 2`.
-- **Tested end to end** on test clips inside full frames and on a real 360p video. It scores a little below running
-  the LoRA on face clips directly. See [results/restore-check](results/restore-check).
+- **Tested end to end** with v0.1, on test clips inside full frames and on a real 360p video. It scores a little
+  below running the LoRA on face clips directly. See [results/restore-check](results/restore-check). The
+  `--scale` option was checked the same way, also with v0.1: [results/upscale-check](results/upscale-check).
 
 ### ComfyUI
 
@@ -237,17 +239,16 @@ from ComfyUI-LTXVideo and change these settings (the file in this repo is exactl
 
 ### Which file do I download?
 
-The [model repo](https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora) holds more than the LoRA. You only
-need the first file. The rest is for checking the results:
+The main branch of the [model repo](https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora) holds only
+what you need:
 
-| File | Use it? |
+| File | What |
 | --- | --- |
-| `ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors` | **Yes.** The LoRA, v0.2 (step 3000, 1.3 GB, ComfyUI format) |
-| `comfyui/ltx-2.5-face-restore.json` | For ComfyUI: the workflow, ready to use (also in this GitHub repo) |
-| `v0.2/face_restore_ic_lora/checkpoints/step_*/weights.safetensors` | Only to compare training steps. `step_03000` is the same file as above |
-| `v0.2/face_restore_ic_lora/eval/`, `samples/`, `v0.2/logs/`, `v0.2/wandb/` | No. Evaluation, validation videos and training logs |
-| `v0.1/` | No. Logs and scores of v0.1. Its weights were removed with the audited clips |
-| `restore-check/`, `upscale-check/`, `comfyui-check/`, `baselines/` | No. Outputs and logs of the checks below |
+| `ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors` | The LoRA, v0.2 (step 3000, 1.3 GB, ComfyUI format) |
+| `comfyui/ltx-2.5-face-restore.json` | The ComfyUI workflow, ready to use (also in the GitHub repo) |
+
+Checkpoints, evaluation videos, training logs and the outputs of every check are on the
+[`runs` branch](https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora/tree/runs), so a full download of main stays at 1.3 GB.
 
 ### Python
 
@@ -257,6 +258,10 @@ Install the Lightricks pipelines and download the models (after accepting the te
 ```bash
 git clone https://github.com/Lightricks/LTX-2
 cd LTX-2
+git checkout c3a7efb
+# LTX-2 lists an optional natten extra whose package index is down, which stops uv sync. Drop it:
+curl -fsSLO https://raw.githubusercontent.com/JonathanColetti/ltx-face-restore/main/scripts/drop_natten.py
+python3 drop_natten.py packages/ltx-core/pyproject.toml
 uv sync
 hf download Lightricks/LTX-2.5 --local-dir models \
   diffusion_models/ltx-2.5-22b-distilled-transformer-bf16.safetensors \
@@ -265,17 +270,15 @@ hf download Lightricks/LTX-2.5 --local-dir models \
   latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors \
   text_encoders/gemma4-12b-with-proj-ltx-2.5-bf16.safetensors
 hf download JonathanColetti/ltx-face-restore-ic-lora ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors --local-dir .
-uv pip install opencv-python-headless
+uv pip install git+https://github.com/JonathanColetti/ltx-face-restore
 ```
-
-Tested with LTX-2 `c3a7efb`. There, `uv sync` failed on an optional `natten` extra whose package index was down.
-[`scripts/train_on_gpu.sh`](scripts/train_on_gpu.sh) removes that extra before syncing.
 
 Then put your face clip from step 4 next to it as `face_512.mp4`, save this as `restore.py` and run
 `uv run python restore.py`. It writes `restored.mp4`.
 
 ```python
-import cv2
+from pathlib import Path
+
 import numpy as np
 import torch
 from ltx_core.loader import LTXV_LORA_COMFY_RENAMING_MAP, LoraPathStrengthAndSDOps
@@ -283,6 +286,8 @@ from ltx_pipelines.ic_lora import ICLoraPipeline, ICLoraStageConfig
 from ltx_pipelines.utils.constants import DISTILLED_SIGMA_VALUES
 from ltx_pipelines.utils.model_paths import ModelPaths
 from ltx_pipelines.utils.types import OffloadMode
+
+from ltx_face_restore.video import write_video  # H.264, plays in browsers. Needs ffmpeg on your PATH
 
 # The prompt every training pair used
 CAPTION = (
@@ -319,10 +324,7 @@ with torch.inference_mode():
     video = torch.cat([chunk.float().cpu() for chunk in result.video])  # RGB frames in [0, 1]
 
 frames = np.ascontiguousarray((video.clamp(0, 1) * 255).round().to(torch.uint8).numpy()[..., ::-1])  # to BGR
-writer = cv2.VideoWriter("restored.mp4", cv2.VideoWriter.fourcc(*"mp4v"), 25.0, (512, 512))
-for frame in frames:
-    writer.write(frame)
-writer.release()
+write_video(Path("restored.mp4"), frames, 25.0)
 ```
 
 ### Recommended settings and hardware
@@ -350,9 +352,15 @@ Linux, Windows and macOS make no difference to the weights: anything that runs L
 
 ## Results
 
-Scored on 34 clips from the test split, from 8 YouTube channels that never appear in training. Each clip is
-degraded once with seed 0. 512x512, 49 frames, distilled LTX-2.5, 8 steps, one A100 80 GB. These are the test clips
-every method below was scored on.
+Which test clips:
+
+| Set | Clips | Channels | Used for |
+| --- | --- | --- | --- |
+| Test split of dataset v2 | 55 | 11 | none of these channels appear in training |
+| Scored by `train_on_gpu.sh` | the first 40 | 9 | the v0.2 run: [results/v0.2](results/v0.2) |
+| Also scored by KEEP | 34 of those 40 | 8 | the chart and the table below, so every method sees the same clips |
+
+Each clip is degraded once with seed 0. 512x512, 49 frames, distilled LTX-2.5, 8 steps, one A100 80 GB.
 
 ![Results on 34 unseen test clips: ours has the lowest LPIPS (0.107), the highest identity (0.931) and the lowest flicker (3.11)](docs/images/results-chart.png)
 
@@ -394,7 +402,7 @@ with the same code:
 
 - **ComfyUI scored slightly better** on LPIPS for all 10 clips. We have not pinned down why. The two routes use
   different noise, and ComfyUI used the clip at its own 30 fps where the Python evaluation passed 25.
-- **Small sample:** these 10 clips come from 2 of the 12 test channels.
+- **Small sample:** these 10 clips come from 2 of the 12 test channels of dataset v1.
 - Details, timings and memory: [results/comfyui-check](results/comfyui-check).
 
 ### Compared with a model trained on VFHQ
@@ -612,11 +620,11 @@ uv run ltx-face-restore preview data/curated/clips/<clip>.mp4 preview.mp4 --seed
 **4. Build the training pairs:**
 
 ```bash
-uv run ltx-face-restore make-pairs data/curated/clips data/pairs --copies 2 --seed 0
+uv run ltx-face-restore make-pairs data/curated/clips data/release/pairs/train --copies 2 --seed 0
 ```
 
 ```text
-data/pairs/
+data/release/pairs/train/
 ├── clean/<clip>_w<i>.mp4            512x512, 49-frame target clips
 ├── reference/<clip>_w<i>_d<k>.mp4   degraded copies of each target
 ├── dataset.jsonl                    {"video", "reference_video", "caption"} per pair
@@ -626,18 +634,33 @@ data/pairs/
 `make-pairs` also accepts folders of frames, and options for `--size` (divisible by 32), `--num-frames` (8k + 1),
 `--caption`, and `--captions captions.json` for a caption on each clip.
 
-**5. Make validation clips.** Hold out a few source videos, run `curate` and `make-pairs` on them into `data/val`,
-and copy two reference clips to `data/val/reference/val_0.mp4` and `val_1.mp4`, the paths the config expects.
-
-**6. Train.** Set the model paths in [`configs/face_restore_ic_lora.yaml`](configs/face_restore_ic_lora.yaml),
-then run the Lightricks trainer from a checkout of `Lightricks/LTX-2/packages/ltx-trainer`:
+**5. Make validation and test pairs** from source videos you held out of training, ideally from other channels.
+Curate each set into its own folder first, then:
 
 ```bash
-uv run python scripts/preprocess.py /path/to/ltx-face-restore/configs/face_restore_ic_lora.yaml
-uv run python scripts/train.py /path/to/ltx-face-restore/configs/face_restore_ic_lora.yaml
+uv run ltx-face-restore make-pairs data/curated_val/clips data/release/pairs/val --copies 1 --seed 1
+uv run ltx-face-restore make-pairs data/curated_test/clips data/release/pairs/test --copies 1 --seed 2
 ```
 
-The trainer recommends an **80 GB GPU** (H100 or A100), or about 32 GB with `quantization: "int8-quanto"`.
+**6. Train and evaluate** on one 80 GB GPU (H100 or A100), logged in to Hugging Face with access to LTX-2.5:
+
+```bash
+WORK=$PWD/work DATA=$PWD/data/release scripts/train_on_gpu.sh
+```
+
+[`scripts/train_on_gpu.sh`](scripts/train_on_gpu.sh) does every step:
+
+| Step | What it does |
+| --- | --- |
+| Trainer | clones LTX-2 at the pinned commit and drops its natten extra |
+| Models | downloads LTX-2.5 into `$WORK/models` |
+| Config | fills in the paths of [`configs/face_restore_ic_lora.yaml`](configs/face_restore_ic_lora.yaml) and the first 4 validation clips |
+| Train | runs the ltx-trainer `preprocess.py` and `train.py` |
+| Evaluate | scores the test split with [`scripts/evaluate.py`](scripts/evaluate.py) |
+
+Add `STEPS=20` for a quick smoke test. To run the trainer yourself, copy the commands from the script. The config
+has `${MODELS}`, `${WORK}`, `${DATA}` and `${VAL_0}` to `${VAL_3}` placeholders that it fills in first. With
+`quantization: "int8-quanto"` the trainer fits in about 32 GB.
 
 #### Python API for the degradation and pair builder
 

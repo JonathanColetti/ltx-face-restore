@@ -59,7 +59,7 @@ The degraded inputs are the same files in both runs, so their scores match to th
 
 `env.txt` shows `ltx_face_restore_commit: 7e431b6`, which is not a commit in this repo. The code was copied to the
 machine without its git history and that line read a stray folder. The commit that ran is `3100b46`, saved next to
-it as `ltx-face-restore-commit.txt` in the model repo. `train_on_gpu.sh` now reads that file first.
+it as `ltx-face-restore-commit.txt` on the `runs` branch of the model repo. `train_on_gpu.sh` now reads the commit from a `COMMIT` file when the code has no git history.
 
 ## Files
 
@@ -71,8 +71,9 @@ it as `ltx-face-restore-commit.txt` in the model repo. `train_on_gpu.sh` now rea
 | `config.yaml` | The resolved ltx-trainer config |
 | `env.txt` | Model and dataset revisions, GPU |
 
-The model repo holds the rest under `v0.2/`: checkpoints every 500 steps, validation videos, evaluation videos, the
-training log, the offline Weights & Biases run, `uv.lock` and `pip freeze`.
+The [`runs` branch](https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora/tree/runs) of the model repo holds the rest under `v0.2/`: checkpoints every 500
+steps, validation videos, evaluation videos, the training log, the offline Weights & Biases run, `uv.lock` and
+`pip freeze`.
 
 To repeat it, run `scripts/train_on_gpu.sh` at `3100b46` with `DATASET_REPO=JonathanColetti/ltx-face-restore-pairs`
 at revision `e3d930ea27`. Seeds: training 42, degradations 0, 1 and 2 for train, val and test, evaluation 0.

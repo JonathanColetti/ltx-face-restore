@@ -13,6 +13,7 @@ window becomes a clean target clip plus `copies` degraded reference clips:
 
 import json
 import logging
+import multiprocessing
 from collections.abc import Mapping
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
@@ -89,7 +90,8 @@ def make_pairs(input_dir: Path, output_dir: Path, config: PairsConfig, workers: 
     output_dir.mkdir(parents=True, exist_ok=True)
     jobs = [(clip, index, output_dir, config) for index, clip in enumerate(clips)]
     if workers > 1:
-        with ProcessPoolExecutor(workers) as pool:
+        # spawn, not fork: OpenCV starts threads, and forking a threaded process can deadlock the workers.
+        with ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("spawn")) as pool:
             results = list(pool.map(_pairs_for_clip, *zip(*jobs, strict=True), chunksize=4))
     else:
         results = [_pairs_for_clip(*job) for job in jobs]

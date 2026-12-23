@@ -1,8 +1,8 @@
 # First run, 2026-12-22
 
-Evaluation outputs and the run environment of the first training run, copied from the private model repo
-(`face_restore_ic_lora/eval/` and `logs/`), which also holds the checkpoints, validation videos, training log, offline
-Weights & Biases run, `uv.lock` and `pip freeze`.
+This is v0.1. Evaluation outputs and the run environment of the first training run, copied from the model repo. The
+[`runs` branch](https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora/tree/runs) keeps the rest under `v0.1/`: validation videos, training log, offline Weights & Biases run,
+`uv.lock` and `pip freeze`. The v0.1 checkpoints were removed with the audited clips (see `results/v0.2`).
 
 | File | What |
 | --- | --- |

@@ -18,6 +18,7 @@ Output, in the output folder:
 import argparse
 import json
 import logging
+import multiprocessing
 import os
 import platform
 import queue
@@ -179,7 +180,12 @@ class Pipeline:
         self.config = config
         self.results: queue.Queue[dict[str, object]] = queue.Queue()
         self.downloads = ThreadPoolExecutor(args.download_workers)
-        self.curators = ProcessPoolExecutor(args.curate_workers, initializer=_init_worker, initargs=(model,))
+        self.curators = ProcessPoolExecutor(
+            args.curate_workers,
+            mp_context=multiprocessing.get_context("spawn"),  # OpenCV threads make fork unsafe
+            initializer=_init_worker,
+            initargs=(model,),
+        )
         self.lock = threading.Lock()
         self.pause_until = 0.0
         self.backoff = 60.0

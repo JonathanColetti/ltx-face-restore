@@ -1,3 +1,4 @@
+import os
 import shutil
 from collections.abc import Callable
 from pathlib import Path
@@ -5,17 +6,24 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from ltx_face_restore.faces import Box
 from ltx_face_restore.frames import Frame
 from ltx_face_restore.video import write_video
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    config.addinivalue_line("markers", "ffmpeg: needs the ffmpeg binary on PATH")
+    config.addinivalue_line("markers", "ffmpeg: needs the ffmpeg and ffprobe binaries on PATH")
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
-    if shutil.which("ffmpeg") is None:
-        skip = pytest.mark.skip(reason="needs ffmpeg")
+    missing = [tool for tool in ("ffmpeg", "ffprobe") if shutil.which(tool) is None]
+    if not missing:
+        return
+    if os.environ.get("CI"):
+        # On a laptop the ffmpeg tests are skipped. In CI that would hide them, so fail instead.
+        raise pytest.UsageError(f"CI is set but {' and '.join(missing)} is not on PATH")
+    if missing:
+        skip = pytest.mark.skip(reason=f"needs {' and '.join(missing)}")
         for item in items:
             if "ffmpeg" in item.keywords:
                 item.add_marker(skip)
@@ -38,3 +46,18 @@ def make_clip() -> Callable[..., Path]:
         return path
 
     return make
+
+
+class FixedDetector:
+    """A face detector that finds the same faces in every frame, and none in an empty one."""
+
+    def __init__(self, faces: list[Box]) -> None:
+        self.faces = faces
+
+    def detect(self, frame: Frame) -> list[Box]:
+        return list(self.faces) if frame.size else []
+
+
+@pytest.fixture
+def fixed_detector() -> Callable[[list[Box]], FixedDetector]:
+    return FixedDetector

@@ -2,7 +2,7 @@
 
 Tested on one A100 80 GB PCIe on vast.ai on 23 Dec 2026 with
 [`scripts/run_restore_check.sh`](../../scripts/run_restore_check.sh) (`SCORED=0`), code at commit `61d0609`, LTX-2
-at `c3a7efb`, with LoRA v0.1. Videos and full logs are in the model repo under `upscale-check/`.
+at `c3a7efb`, with LoRA v0.1. Videos and full logs are on the [`runs` branch](https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora/tree/runs) of the model repo, under `upscale-check/`.
 
 ## Scored: test clips at 360p
 

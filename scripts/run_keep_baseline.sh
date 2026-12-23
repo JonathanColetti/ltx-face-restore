@@ -11,6 +11,9 @@
 # footage. Only the scores and logs are uploaded, to OUTPUT_REPO under baselines/keep/.
 set -euo pipefail
 
+# Run outputs go to their own branch of OUTPUT_REPO, so its main branch holds only the LoRA, workflow and card.
+RUNS_BRANCH=${RUNS_BRANCH:-runs}
+
 DATASET_REPO=${DATASET_REPO:?set DATASET_REPO} OUTPUT_REPO=${OUTPUT_REPO:-}
 KEEP_COMMIT=${KEEP_COMMIT:-f382730e329d5924fcaf5344b392a6036ba59a4d}
 EVAL_LIMIT=${EVAL_LIMIT:-40}
@@ -28,8 +31,8 @@ upload() {
   status=$?
   [ -n "$OUTPUT_REPO" ] || return 0
   step "upload to $OUTPUT_REPO (exit status $status)"
-  hf upload "$OUTPUT_REPO" "$WORK/eval" baselines/keep --exclude "models/*" --commit-message "KEEP (VFHQ) baseline scores" || true
-  hf upload "$OUTPUT_REPO" "$LOGS" baselines/keep/logs --commit-message "KEEP (VFHQ) baseline logs" || true
+  hf upload --revision "$RUNS_BRANCH" "$OUTPUT_REPO" "$WORK/eval" baselines/keep --exclude "models/*" --commit-message "KEEP (VFHQ) baseline scores" || true
+  hf upload --revision "$RUNS_BRANCH" "$OUTPUT_REPO" "$LOGS" baselines/keep/logs --commit-message "KEEP (VFHQ) baseline logs" || true
 }
 trap upload EXIT
 

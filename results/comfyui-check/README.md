@@ -36,5 +36,5 @@ workflow by script, so the file is exactly that configuration. A first attempt f
 Versions are in each `env.txt`: ComfyUI `908b255`, ComfyUI-LTXVideo `ced6bad`. `env.txt` names ltx-face-restore
 `c6f88cb` because the check scripts were copied to the GPU machines before they were committed; the code that ran is
 the version committed with this folder. Its `host RAM` line on the A100 is the whole vast.ai host, not the
-instance. The exported prompt, logs, GPU memory traces and two sample outputs are in the Hugging Face model repo under
-`comfyui-check/`.
+instance. The exported prompt, logs, GPU memory traces and two sample outputs are on the [`runs` branch](https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora/tree/runs) of the
+Hugging Face model repo, under `comfyui-check/`.

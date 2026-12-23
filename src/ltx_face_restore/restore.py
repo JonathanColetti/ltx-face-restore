@@ -34,7 +34,7 @@ import numpy as np
 import numpy.typing as npt
 
 from ltx_face_restore.faces import Box, FaceDetector
-from ltx_face_restore.frames import Frame
+from ltx_face_restore.frames import Frame, scene_change, scene_thumbnail
 from ltx_face_restore.video import iter_frames, video_fps, write_video
 
 logger = logging.getLogger(__name__)
@@ -58,6 +58,20 @@ class RestoreConfig:
     max_scale: float = 4.0
     max_output_side: int = 3840
 
+    def __post_init__(self) -> None:
+        if self.size % 32:
+            raise ValueError(f"LTX needs sizes divisible by 32, got {self.size}")
+        if self.window % 8 != 1:
+            raise ValueError(f"LTX needs windows of 8k + 1 frames, got {self.window}")
+        if not 0 <= self.overlap < self.window:
+            raise ValueError(f"overlap must be at least 0 and below the window of {self.window}, got {self.overlap}")
+        if self.crop_scale <= 0:
+            raise ValueError(f"crop_scale must be above 0, got {self.crop_scale}")
+        if self.scale is not None and self.scale <= 0:
+            raise ValueError(f"scale must be above 0, or None for auto, got {self.scale}")
+        if self.max_scale < 1:
+            raise ValueError(f"max_scale must be at least 1, got {self.max_scale}")
+
 
 @dataclass(frozen=True)
 class Crop:
@@ -73,19 +87,22 @@ class Shot:
     crops: list[Crop] | None  # one per frame, or None when the shot is left as it is
 
 
-def scan(frames: Iterable[Frame], detector: FaceDetector, cut_threshold: float) -> tuple[list[list[Box]], list[int]]:
-    """Face boxes for every frame and the frames that start a new scene."""
+def scan(
+    frames: Iterable[Frame], detector: FaceDetector, cut_threshold: float
+) -> tuple[list[list[Box]], list[int], tuple[int, int]]:
+    """Face boxes for every frame, the frames that start a new scene, and the frame (height, width)."""
     detections: list[list[Box]] = []
     cuts: list[int] = []
     previous: npt.NDArray[np.float32] | None = None
+    shape = (0, 0)
     for index, frame in enumerate(frames):
-        thumb = cv2.cvtColor(cv2.resize(frame, (64, 36), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2HSV)
-        current = thumb.astype(np.float32)
-        if previous is not None and float(np.abs(current - previous).mean()) > cut_threshold:
+        shape = (frame.shape[0], frame.shape[1])
+        current = scene_thumbnail(frame)
+        if previous is not None and scene_change(previous, current) > cut_threshold:
             cuts.append(index)
         previous = current
         detections.append(detector.detect(frame))
-    return detections, cuts
+    return detections, cuts, shape
 
 
 def iou(a: Box, b: Box) -> float:
@@ -254,8 +271,6 @@ def pick_scale(shots: list[Shot], shape: tuple[int, int], config: RestoreConfig)
         wanted = min(max(config.size / float(np.median(sides)), 1.0), config.max_scale)
     else:
         wanted = 1.0
-    if wanted <= 0:
-        raise ValueError(f"scale must be positive, got {wanted}")
     limit = config.max_output_side / max(shape)
     if wanted > limit:
         logger.warning("scale %.2f would exceed %d px, using %.2f", wanted, config.max_output_side, limit)
@@ -312,16 +327,14 @@ def restore_video(
     config: RestoreConfig,
 ) -> list[Shot]:
     """Write `output` with every face shot restored. With `restorer=None` the crops are drawn instead."""
-    detections, cuts = scan(iter_frames(source), detector, config.cut_threshold)
+    detections, cuts, shape = scan(iter_frames(source), detector, config.cut_threshold)
     if not detections:
         raise ValueError(f"no frames read from {source}")
-    first = next(iter_frames(source))
-    shots = plan_shots(detections, cuts, (first.shape[0], first.shape[1]), config)
+    shots = plan_shots(detections, cuts, shape, config)
     faces = [s for s in shots if s.crops is not None]
     logger.info("%d frames, %d shots, %d with a face to restore", len(detections), len(shots), len(faces))
     fps = video_fps(source) or 25.0
     mask_cache: dict[int, npt.NDArray[np.float32]] = {}
-    shape = (first.shape[0], first.shape[1])
     scale = pick_scale(shots, shape, config)
     out_size = output_size(shape, scale) if scale != 1.0 else shape
     if scale != 1.0:

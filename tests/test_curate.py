@@ -1,5 +1,6 @@
 import json
 from collections.abc import Callable
+from dataclasses import asdict
 from pathlib import Path
 
 import cv2
@@ -9,6 +10,7 @@ import pytest
 from ltx_face_restore.curate import (
     CurateConfig,
     Sample,
+    SourceInfo,
     curate,
     dominant_face,
     evaluate_window,
@@ -17,21 +19,14 @@ from ltx_face_restore.curate import (
     load_source_info,
     scan,
     select_windows,
+    write_credits,
 )
-from ltx_face_restore.faces import Box
+from ltx_face_restore.faces import Box, FaceDetector
 from ltx_face_restore.frames import Frame
 from ltx_face_restore.video import iter_frames, write_video
 
 SMALL = CurateConfig(size=64, num_frames=9, detect_every=3, min_sharpness=10.0)
 FACE = Box(x=40, y=30, w=40, h=40)
-
-
-class FixedDetector:
-    def __init__(self, faces: list[Box]) -> None:
-        self.faces = faces
-
-    def detect(self, frame: Frame) -> list[Box]:
-        return self.faces if frame.size else []
 
 
 def sharp_samples(count: int, face: Box | None = FACE, step: int = 3) -> dict[int, Sample]:
@@ -113,7 +108,7 @@ def test_window_fields_are_json_native() -> None:
     samples = {i: Sample(numpy_face, float(np.float32(500))) for i in range(0, 9, 3)}
     window = evaluate_window(0, samples, (128, 160), SMALL)
     assert window is not None
-    json.dumps(window.__dict__)
+    json.dumps(asdict(window))  # what curate_video writes to manifest.jsonl
 
 
 def test_window_crop_stays_inside_the_frame() -> None:
@@ -131,15 +126,17 @@ def test_select_windows_respects_cuts_and_limit() -> None:
     assert [w.start for w in windows] == sorted(w.start for w in windows)
 
 
-def test_scan_finds_hard_cuts() -> None:
+def test_scan_finds_hard_cuts(fixed_detector: Callable[[list[Box]], FaceDetector]) -> None:
     dark, bright = np.zeros((36, 64, 3), np.uint8), np.full((36, 64, 3), 255, np.uint8)
     frames = [dark] * 5 + [bright] * 5
-    _, cuts, count, shape = scan(frames, FixedDetector([]), SMALL)
+    _, cuts, count, shape = scan(frames, fixed_detector([]), SMALL)
     assert (cuts, count, shape) == ([5], 10, (36, 64))
 
 
 @pytest.mark.ffmpeg
-def test_curate_writes_clips_manifest_and_credits(tmp_path: Path, textured_frame: Callable[..., Frame]) -> None:
+def test_curate_writes_clips_manifest_and_credits(
+    tmp_path: Path, textured_frame: Callable[..., Frame], fixed_detector: Callable[[list[Box]], FaceDetector]
+) -> None:
     sources = tmp_path / "sources"
     frames = [textured_frame(0, 128, 160)] * 20  # a static shot: random frames would all read as cuts
     write_video(sources / "cc.mp4", frames, fps=25.0, crf=0)
@@ -151,7 +148,7 @@ def test_curate_writes_clips_manifest_and_credits(tmp_path: Path, textured_frame
     )
 
     out = tmp_path / "out"
-    count = curate(sources, out, FixedDetector([FACE]), SMALL)
+    count = curate(sources, out, fixed_detector([FACE]), SMALL)
 
     rows = [json.loads(line) for line in (out / "manifest.jsonl").read_text().splitlines()]
     assert count == len(rows) == 2
@@ -163,3 +160,16 @@ def test_curate_writes_clips_manifest_and_credits(tmp_path: Path, textured_frame
     credits_text = (out / "CREDITS.md").read_text()
     assert "[Talk](https://x/cc) by Ana, CC BY 4.0" in credits_text
     assert "x/nc" not in credits_text
+
+
+def test_write_credits_escapes_brackets_in_titles(tmp_path: Path) -> None:
+    source = SourceInfo(
+        id="abc",
+        title="Max Brooks [REVIEW] part 1]",
+        uploader="Someone",
+        url="https://www.youtube.com/watch?v=abc",
+        license="Creative Commons Attribution license (reuse allowed)",
+    )
+    write_credits(tmp_path / "CREDITS.md", [source])
+    line = (tmp_path / "CREDITS.md").read_text().splitlines()[-1]
+    assert line.startswith(r"- [Max Brooks \[REVIEW\] part 1\]](https://www.youtube.com/watch?v=abc) by Someone")

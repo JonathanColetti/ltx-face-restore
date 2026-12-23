@@ -9,7 +9,7 @@ coverage.xml
 *.egg-info/
 dist/
 
-# Datasets and training outputs: face datasets used here forbid redistribution
+# Local datasets, videos and checkpoints. They are hosted on Hugging Face and kept out of git.
 data/
 outputs/
 *.safetensors

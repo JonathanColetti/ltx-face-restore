@@ -18,26 +18,31 @@ results/dataset-audit/removals.json), so a rebuild drops the same clips as scrip
 """
 
 import argparse
-import hashlib
 import json
 import logging
+import multiprocessing
 import shutil
-import statistics
 from collections import Counter, defaultdict
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import asdict
 from pathlib import Path
-from typing import Any
 
 from ltx_face_restore.curate import SourceInfo, write_credits
 from ltx_face_restore.pairs import PairsConfig, make_pairs
 from ltx_face_restore.quality import nonrigid_motion
+from ltx_face_restore.release import (
+    SPLIT_SEEDS,
+    CardSettings,
+    Row,
+    channel_of,
+    excluded_stems,
+    quantiles,
+    split_of,
+    write_card,
+)
 from ltx_face_restore.video import iter_frames
 
 logger = logging.getLogger("finalize_dataset")
-
-SPLIT_SEEDS = {"train": 0, "val": 1, "test": 2}
-Row = dict[str, Any]
 
 
 def _motion(path: Path) -> float:
@@ -53,26 +58,14 @@ def score_motion(build: Path, clips: list[Row], workers: int) -> dict[str, float
             cache[row["clip"]] = row["motion"]
     todo = [str(c["clip"]) for c in clips if str(c["clip"]) not in cache]
     logger.info("motion: %d cached, %d to score", len(cache), len(todo))
-    with ProcessPoolExecutor(workers) as pool, cache_path.open("a") as out:
+    spawn = multiprocessing.get_context("spawn")  # OpenCV threads make fork unsafe
+    with ProcessPoolExecutor(workers, mp_context=spawn) as pool, cache_path.open("a") as out:
         for clip, motion in zip(
             todo, pool.map(_motion, [build / "curated" / c for c in todo], chunksize=8), strict=True
         ):
             cache[clip] = motion
             out.write(json.dumps({"clip": clip, "motion": motion}) + "\n")
     return cache
-
-
-def channel_of(clip: Row) -> str:
-    return str(clip["source"]["uploader"])
-
-
-def split_of(channel: str, test_percent: int, val_percent: int) -> str:
-    bucket = int(hashlib.sha256(channel.encode()).hexdigest(), 16) % 100
-    if bucket < test_percent:
-        return "test"
-    if bucket < test_percent + val_percent:
-        return "val"
-    return "train"
 
 
 def load_realness(build: Path, required: bool) -> dict[str, Row]:
@@ -116,142 +109,6 @@ def select(
         for clip in group[: args.max_clips_per_channel]:
             kept.append({**clip, "split": split_of(channel, args.test_percent, args.val_percent)})
     return sorted(kept, key=lambda c: str(c["clip"])), reasons
-
-
-def excluded_stems(path: Path | None) -> set[str]:
-    """Clip stems (`<video>_f<start>`) listed in an exclude file of rows with a `clean` pair path."""
-    if path is None:
-        return set()
-    return {Path(str(row["clean"])).stem.removesuffix("_w0") for row in json.loads(path.read_text())}
-
-
-def quantiles(values: list[float]) -> dict[str, float]:
-    if not values:
-        return {}
-    cuts = statistics.quantiles(values, n=20, method="inclusive")
-    return {
-        "min": min(values),
-        "p25": cuts[4],
-        "median": statistics.median(values),
-        "p75": cuts[14],
-        "max": max(values),
-    }
-
-
-def version_notes(stats: Row) -> list[str]:
-    removed = stats.get("removed")
-    if not removed:
-        return []
-    return [
-        "## Versions",
-        "",
-        f"- **v2:** {removed['clips']} clips removed after an audit found that their faces come from footage",
-        "  the uploader did not film (TV, sports broadcasts, films, celebrity photos), so the CC BY label on those",
-        "  videos may not be theirs to give. The list and reasons are in `logs/audit-removals.json` and",
-        "  [results/dataset-audit](https://github.com/JonathanColetti/ltx-face-restore/tree/main/results/dataset-audit).",
-        "  Every other clip, pair and degradation is unchanged.",
-        f"- **v1:** {removed['clips_before']} clips.",
-        "",
-    ]
-
-
-def write_card(release: Path, stats: Row, args: argparse.Namespace) -> None:
-    splits = stats["splits"]
-    total = sum(s["clips"] for s in splits.values())
-    repo = args.repo_id or "<user>/ltx-face-restore-pairs"
-    lines = [
-        "---",
-        "license: cc-by-3.0",
-        "task_categories:",
-        "- image-to-video",
-        "tags:",
-        "- face-restoration",
-        "- video-restoration",
-        "- ltx-video",
-        "- ic-lora",
-        "pretty_name: LTX face restore pairs",
-        "size_categories:",
-        "- 1K<n<10K",
-        "---",
-        "",
-        "# LTX face restore pairs",
-        "",
-        f"{total} short face clips (512x512, 49 frames), each paired with a synthetically degraded copy, for",
-        "training the [ltx-face-restore](https://github.com/JonathanColetti/ltx-face-restore) IC-LoRA.",
-        "",
-        "Every clip is cut from a YouTube video that its uploader published under Creative Commons",
-        "Attribution (CC BY). The source list comes from [TalkingHead-1KH](https://github.com/tcwang0509/TalkingHead-1KH),",
-        "and the license of each video was checked again at download time. Credits for every source are in",
-        "[CREDITS.md](CREDITS.md). Where each clip comes from, and its scores, are in `manifest.jsonl`.",
-        "",
-        "## Splits",
-        "",
-        "Splits are by channel, so no person appears in two splits.",
-        "",
-        "| split | clips | channels | degraded copies per clip | degradation seed |",
-        "|---|---|---|---|---|",
-        *(
-            f"| {name} | {s['clips']} | {s['channels']} | {args.train_copies if name == 'train' else 1} "
-            f"| {SPLIT_SEEDS[name]} |"
-            for name, s in splits.items()
-        ),
-        "",
-        *version_notes(stats),
-        "## Use it",
-        "",
-        "```bash",
-        f"hf download {repo} --repo-type dataset --local-dir ltx-face-restore-pairs",
-        f'hf download {repo} --repo-type dataset --include "pairs/test/*" --local-dir ltx-face-restore-pairs',
-        "```",
-        "",
-        "`pairs/<split>/dataset.jsonl` is the video, reference and caption list that the IC-LoRA",
-        "preprocessing in ltx-trainer reads, with paths relative to the split folder.",
-        "`scripts/train_on_gpu.sh` in the GitHub repo downloads this dataset, preprocesses and trains on it.",
-        "To score a restoration model, run",
-        "`scripts/evaluate.py` on `pairs/test`. Its first 40 clips are the published benchmark.",
-        "",
-        "The LoRA trained on this dataset is",
-        "[JonathanColetti/ltx-face-restore-ic-lora](https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora).",
-        "",
-        "## Layout",
-        "",
-        "```",
-        "pairs/<split>/clean/*.mp4          clean targets",
-        "pairs/<split>/reference/*.mp4      degraded inputs",
-        "pairs/<split>/dataset.jsonl        {video, reference_video, caption}, ltx-trainer format",
-        "pairs/<split>/degradations.jsonl   degradation parameters per reference clip",
-        "manifest.jsonl                     source, crop, sharpness and motion per clip",
-        "logs/                              build logs, versions and settings",
-        "```",
-        "",
-        "## How it was built",
-        "",
-        "1. Download a section of each video at 1080p or more (`scripts/build_dataset.py`). Seconds downloaded,",
-        "   with video counts: "
-        + ", ".join(f"{k.replace('-', ' to ')} s ({v} videos)" for k, v in stats["download_sections"].items())
-        + ".",
-        "2. Cut windows of 49 frames with one main, steady face whose square crop is at least 512 px,",
-        "   within one scene, and at most 5 per video (`ltx_face_restore.curate`).",
-        f"3. Keep clips with face sharpness >= {args.min_sharpness}, real motion >= {args.min_motion}",
-        f"   (drops slideshows of still photos) and at most {args.max_clips_per_channel} per channel.",
-        f"   Drop clips that CLIP (ViT-B-32, LAION-2B) scores below {args.min_realness} as",
-        '   "a photo of a real person": cartoons, anime, game footage, posters and apparent young children',
-        f"   (`scripts/score_realness.py`), and black and white clips (colourfulness below {args.min_colourfulness}).",
-        "4. Degrade each clean clip with one set of blur, resize, noise, JPEG and H.264 settings per clip",
-        "   (`ltx_face_restore.degrade`).",
-        "",
-        "## Responsible use",
-        "",
-        "These are real people. Do not use this dataset to identify people or to make deepfakes. If you",
-        "appear in a clip and want it removed, open an issue on the GitHub repository and it will be",
-        "removed from the next version.",
-        "",
-        "Clips of apparent children are excluded: they cannot consent, and the source videos were posted by",
-        "adults. The filter is a CLIP score, so it reliably drops babies and young children but",
-        "cannot tell a teenager from a young adult. The model was not trained or evaluated on the faces of children.",
-        "",
-    ]
-    (release / "README.md").write_text("\n".join(lines))
 
 
 def parse_args() -> argparse.Namespace:
@@ -355,7 +212,7 @@ def main() -> None:
             shutil.copy2(build / name, release / "logs" / name)
     if (build / "runs").exists():
         shutil.copytree(build / "runs", release / "logs" / "runs", dirs_exist_ok=True)
-    write_card(release, stats, args)
+    write_card(release, stats, CardSettings.from_mapping(vars(args)))
     logger.info("release written to %s", release)
 
 

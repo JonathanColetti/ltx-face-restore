@@ -17,6 +17,9 @@
 # Needs a Hugging Face login with access to Lightricks/LTX-2.5, the LoRA and HuggingFaceFV/finevideo.
 set -euo pipefail
 
+# Run outputs go to their own branch of OUTPUT_REPO, so its main branch holds only the LoRA, workflow and card.
+RUNS_BRANCH=${RUNS_BRANCH:-runs}
+
 DATASET_REPO=${DATASET_REPO:?set DATASET_REPO} LORA_REPO=${LORA_REPO:?set LORA_REPO}
 OUTPUT_REPO=${OUTPUT_REPO:-} UPLOAD_PATH=${UPLOAD_PATH:-restore-check}
 LTX_COMMIT=${LTX_COMMIT:-c3a7efb18256cba2d76cc32f5b47811d7c9ad642}
@@ -43,26 +46,17 @@ upload() {
   status=$?
   [ -n "$OUTPUT_REPO" ] || return 0
   step "upload to $OUTPUT_REPO/$UPLOAD_PATH (exit status $status)"
-  hf upload "$OUTPUT_REPO" "$RESULTS" "$UPLOAD_PATH" --exclude "*/models/*" --commit-message "Restore check results" \
+  hf upload --revision "$RUNS_BRANCH" "$OUTPUT_REPO" "$RESULTS" "$UPLOAD_PATH" --exclude "*/models/*" --commit-message "Restore check results" \
     || true
-  hf upload "$OUTPUT_REPO" "$LOGS" "$UPLOAD_PATH/logs" --commit-message "Restore check logs" || true
+  hf upload --revision "$RUNS_BRANCH" "$OUTPUT_REPO" "$LOGS" "$UPLOAD_PATH/logs" --commit-message "Restore check logs" || true
 }
 trap upload EXIT
 
 step "LTX-2 at $LTX_COMMIT"
 [ -d "$LTX" ] || git clone --quiet https://github.com/Lightricks/LTX-2.git "$LTX"
 git -C "$LTX" checkout --quiet "$LTX_COMMIT"
-# The optional natten extra points at an index that returned 404 and blocked resolution; drop it.
-python3 - "$LTX/packages/ltx-core/pyproject.toml" << 'PY'
-import re, sys
-from pathlib import Path
-path = Path(sys.argv[1])
-text = path.read_text()
-text = re.sub(r"\nnatten = \[\n.*?\n\]\n", "\n", text, flags=re.S)
-text = re.sub(r'natten = \{ index = "natten" \}\n', "", text)
-text = re.sub(r'\n\[\[tool\.uv\.index\]\]\nname = "natten"\n.*?explicit = true\n', "\n", text, flags=re.S)
-path.write_text(text)
-PY
+# The optional natten extra points at an index that returns 404 and blocks resolution, so drop it.
+python3 "$REPO_DIR/scripts/drop_natten.py" "$LTX/packages/ltx-core/pyproject.toml"
 (cd "$LTX" && uv sync --quiet && uv pip install --quiet -e "$REPO_DIR" lpips scikit-image pyarrow)
 PY=$LTX/.venv/bin/python CLI=$LTX/.venv/bin/ltx-face-restore
 {

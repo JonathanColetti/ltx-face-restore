@@ -31,7 +31,7 @@ import cv2
 import numpy as np
 
 from ltx_face_restore.faces import Box, FaceDetector
-from ltx_face_restore.frames import Frame
+from ltx_face_restore.frames import Frame, scene_change, scene_thumbnail
 from ltx_face_restore.video import VIDEO_SUFFIXES, iter_frames, video_fps, write_video
 
 logger = logging.getLogger(__name__)
@@ -46,7 +46,7 @@ class CurateConfig:
     num_frames: int = 49
     detect_every: int = 4
     crop_scale: float = 2.0
-    min_sharpness: float = 100.0
+    min_sharpness: float = 60.0  # calibrated by eye on the pilot data; finalize_dataset.py uses the same
     max_motion: float = 0.1
     dominance: float = 0.25
     cut_threshold: float = 27.0
@@ -135,9 +135,8 @@ def scan(
     count, shape = 0, (0, 0)
     for index, frame in enumerate(frames):
         count, shape = index + 1, (frame.shape[0], frame.shape[1])
-        thumb = cv2.cvtColor(cv2.resize(frame, (64, 36), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2HSV)
-        thumb = thumb.astype(np.float32)
-        if previous is not None and float(np.abs(thumb - previous).mean()) > config.cut_threshold:
+        thumb = scene_thumbnail(frame)
+        if previous is not None and scene_change(previous, thumb) > config.cut_threshold:
             cuts.append(index)
         previous = thumb
         if index % config.detect_every == 0:
@@ -228,7 +227,8 @@ def write_credits(path: Path, sources: list[SourceInfo]) -> None:
         "",
     ]
     for source in sorted(sources, key=lambda s: s.id):
-        link = f"[{source.title}]({source.url})" if source.url else source.title
+        title = source.title.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
+        link = f"[{title}]({source.url})" if source.url else source.title
         lines.append(f"- {link} by {source.uploader}, {source.license}")
     path.write_text("\n".join(lines) + "\n")
 

@@ -23,16 +23,23 @@ def detail(frame: np.ndarray) -> float:
     return float(np.abs(np.diff(frame.astype(np.int16), axis=1)).mean())
 
 
-def test_sampled_params_stay_in_range() -> None:
-    ranges = DegradationRanges()
+def test_integer_ranges_include_both_ends() -> None:
+    """jpeg_quality and crf ranges are inclusive, so a one value range must give that value."""
+    tight = DegradationRanges(jpeg_quality=(30, 30), crf=(38, 38))
+    p = sample_params(np.random.default_rng(0), tight)
+    assert (p.jpeg_quality, p.crf) == (30, 38)
+
+    narrow = DegradationRanges(jpeg_quality=(94, 95), crf=(37, 38))
     rng = np.random.default_rng(0)
-    for _ in range(200):
-        p = sample_params(rng, ranges)
-        assert ranges.blur_sigma[0] <= p.blur_sigma <= ranges.blur_sigma[1]
-        assert ranges.downscale[0] <= p.downscale <= ranges.downscale[1]
-        assert ranges.noise_sigma[0] <= p.noise_sigma <= ranges.noise_sigma[1]
-        assert ranges.jpeg_quality[0] <= p.jpeg_quality <= ranges.jpeg_quality[1]
-        assert ranges.crf[0] <= p.crf <= ranges.crf[1]
+    draws = [sample_params(rng, narrow) for _ in range(100)]
+    assert {d.jpeg_quality for d in draws} == {94, 95}
+    assert {d.crf for d in draws} == {37, 38}
+
+
+def test_float_ranges_are_respected_when_they_are_a_single_value() -> None:
+    fixed = DegradationRanges(blur_sigma=(1.5, 1.5), downscale=(2.0, 2.0), noise_sigma=(0.0, 0.0))
+    p = sample_params(np.random.default_rng(0), fixed)
+    assert (p.blur_sigma, p.downscale, p.noise_sigma) == (1.5, 2.0, 0.0)
 
 
 def test_sampling_is_reproducible() -> None:

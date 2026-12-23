@@ -28,7 +28,10 @@ import argparse
 import hashlib
 import json
 import logging
+import os
+import shutil
 import statistics
+import subprocess
 import time
 import urllib.request
 from pathlib import Path
@@ -70,11 +73,14 @@ def fetch(url: str, sha256: str, path: Path) -> Path:
 def read_video(path: Path) -> np.ndarray:
     capture = cv2.VideoCapture(str(path))
     frames = []
-    while True:
-        ok, frame = capture.read()
-        if not ok:
-            break
-        frames.append(frame)
+    try:
+        while True:
+            ok, frame = capture.read()
+            if not ok:
+                break
+            frames.append(frame)
+    finally:
+        capture.release()
     return np.stack(frames)
 
 
@@ -86,12 +92,25 @@ def read_frames(folder: Path) -> np.ndarray:
 
 
 def write_video(path: Path, frames: np.ndarray, fps: float) -> None:
+    """H.264 yuv420p, which browsers and the Hugging Face file viewer play. OpenCV mp4v only without ffmpeg."""
     path.parent.mkdir(parents=True, exist_ok=True)
     height, width = frames.shape[1:3]
-    writer = cv2.VideoWriter(str(path), cv2.VideoWriter.fourcc(*"mp4v"), fps, (width, height))
-    for frame in frames:
-        writer.write(frame)
-    writer.release()
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg is None:
+        logger.warning("ffmpeg not found, writing %s as mp4v, which browsers do not play", path)
+        writer = cv2.VideoWriter(str(path), cv2.VideoWriter.fourcc(*"mp4v"), fps, (width, height))
+        for frame in frames:
+            writer.write(frame)
+        writer.release()
+        return
+    command = [ffmpeg, "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{width}x{height}"]
+    command += ["-r", str(fps), "-i", "-", "-c:v", "libx264", "-crf", "18", "-pix_fmt", "yuv420p", str(path)]
+    subprocess.run(command, input=np.ascontiguousarray(frames, dtype=np.uint8).tobytes(), check=True)
+
+
+def cache_dir() -> Path:
+    """Where the face models for scoring are kept: outside the output folder, so they are never uploaded."""
+    return Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "ltx-face-restore" / "eval"
 
 
 class Scorer:
@@ -259,7 +278,7 @@ def main() -> None:
     )
     pairs = [json.loads(line) for line in (args.pairs / "dataset.jsonl").read_text().splitlines()][: args.limit]
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    scorer = Scorer(args.output / "models", device)
+    scorer = Scorer(cache_dir(), device)
     rows: list[dict[str, object]] = []
 
     for pair in pairs:

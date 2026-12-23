@@ -20,6 +20,19 @@ from ltx_face_restore.video import iter_frames, video_fps, write_video
 logger = logging.getLogger("ltx_face_restore")
 
 
+def _scale(value: str) -> float | None:
+    """--scale: a factor above 0, or auto (None) to pick it from the face size."""
+    if value == "auto":
+        return None
+    try:
+        scale = float(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected a number or auto, got {value!r}") from None
+    if not scale > 0:
+        raise argparse.ArgumentTypeError(f"must be above 0, got {value}")
+    return scale
+
+
 def _add_shape_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--size", type=int, default=512, help="square output size, divisible by 32")
     parser.add_argument("--num-frames", type=int, default=49, help="frames per clip, 8k + 1")
@@ -45,7 +58,8 @@ def _build_parser() -> argparse.ArgumentParser:
     res.add_argument("--crop-scale", type=float, default=2.0, help="crop side as a multiple of the face size")
     res.add_argument(
         "--scale",
-        default="1",
+        type=_scale,
+        default=1.0,
         help="enlarge the output, e.g. 2; auto brings the face up to the 512 px the model works at (at most 4x)",
     )
     res.add_argument("--offload", default="cpu", help="LTX offload mode; cpu is what was tested")
@@ -56,7 +70,7 @@ def _build_parser() -> argparse.ArgumentParser:
     cur.add_argument("sources_dir", type=Path, help="videos with yt-dlp .info.json sidecars")
     cur.add_argument("output_dir", type=Path)
     cur.add_argument("--license", help="license for every video in the folder, e.g. for your own recordings")
-    cur.add_argument("--min-sharpness", type=float, default=100.0, help="Laplacian variance of the face")
+    cur.add_argument("--min-sharpness", type=float, default=60.0, help="Laplacian variance of the face at 256 px")
     cur.add_argument("--max-clips-per-source", type=int, default=3)
     cur.add_argument("--detector-model", type=Path, help="YuNet .onnx; downloaded to the cache when omitted")
     cur.add_argument("--size", type=int, default=512, help="square clip size; smaller face crops are skipped")
@@ -81,8 +95,7 @@ def _build_parser() -> argparse.ArgumentParser:
 def _restore(args: argparse.Namespace) -> None:
     if not args.show_crops and (args.models is None or args.lora is None):
         raise SystemExit("restore needs --models and --lora (or --show-crops to preview the crops)")
-    scale = None if args.scale == "auto" else float(args.scale)
-    config = RestoreConfig(overlap=args.overlap, crop_scale=args.crop_scale, scale=scale)
+    config = RestoreConfig(overlap=args.overlap, crop_scale=args.crop_scale, scale=args.scale)
     detector = YuNetDetector(ensure_yunet_model(args.detector_model))
     restorer = None
     if not args.show_crops:

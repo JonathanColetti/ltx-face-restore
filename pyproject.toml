@@ -1,7 +1,7 @@
 [project]
 name = "ltx-face-restore"
-version = "0.1.0"
-description = "Face restoration IC-LoRA for LTX-2.5: paired data tools and training config"
+version = "0.2.0"
+description = "Face restoration IC-LoRA for LTX-2.5: restore whole videos, and build the training data"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"

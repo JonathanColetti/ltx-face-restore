@@ -35,3 +35,14 @@ def windows(frames: Iterable[Frame], length: int) -> Iterator[list[Frame]]:
         if len(window) == length:
             yield window
             window = []
+
+
+def scene_thumbnail(frame: Frame) -> npt.NDArray[np.float32]:
+    """A 64x36 HSV copy of a frame. Consecutive thumbnails that differ a lot mark a scene cut."""
+    thumb = cv2.cvtColor(cv2.resize(frame, (64, 36), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2HSV)
+    return thumb.astype(np.float32)
+
+
+def scene_change(previous: npt.NDArray[np.float32], current: npt.NDArray[np.float32]) -> float:
+    """Mean absolute difference of two scene thumbnails. Above about 27 is a hard cut."""
+    return float(np.abs(current - previous).mean())

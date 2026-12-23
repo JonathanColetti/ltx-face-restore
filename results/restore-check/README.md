@@ -3,7 +3,7 @@
 `ltx-face-restore restore` tested end to end on one A100 80 GB PCIe on vast.ai, on 23 Dec 2026, with
 [`scripts/run_restore_check.sh`](../../scripts/run_restore_check.sh). The code was commit `de3aeeb`, copied to the
 machine as an archive (so `logs-env.txt` shows a local commit id), plus the scoring fix in the next commit. LTX-2 was
-at `c3a7efb`. Videos and full logs are in the model repo under `restore-check/`.
+at `c3a7efb`. Videos and full logs are on the [`runs` branch](https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora/tree/runs) of the model repo, under `restore-check/`.
 
 ## 1. Scored: test clips inside full frames
 

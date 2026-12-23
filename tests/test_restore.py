@@ -1,6 +1,7 @@
 import json
 import shutil
 import subprocess
+from collections.abc import Callable
 from itertools import pairwise
 from pathlib import Path
 
@@ -8,7 +9,7 @@ import numpy as np
 import pytest
 
 from ltx_face_restore.cli import main
-from ltx_face_restore.faces import Box
+from ltx_face_restore.faces import Box, FaceDetector
 from ltx_face_restore.frames import Frame
 from ltx_face_restore.restore import (
     Crop,
@@ -34,14 +35,6 @@ from ltx_face_restore.video import iter_frames, write_video
 
 FACE = Box(x=260, y=180, w=100, h=100)
 SMALL = RestoreConfig(size=64, window=9, overlap=2)
-
-
-class FixedDetector:
-    def __init__(self, faces: list[Box]) -> None:
-        self.faces = faces
-
-    def detect(self, frame: Frame) -> list[Box]:  # noqa: ARG002 - same faces in every frame
-        return list(self.faces)
 
 
 def numbered(count: int, size: int = 8) -> list[Frame]:
@@ -158,14 +151,17 @@ def two_scenes(count: int = 30) -> list[Frame]:
     return frames
 
 
-def test_scan_finds_the_cut() -> None:
-    detections, cuts = scan(two_scenes(), FixedDetector([FACE]), cut_threshold=27.0)
+def test_scan_finds_the_cut(fixed_detector: Callable[[list[Box]], FaceDetector]) -> None:
+    detections, cuts, shape = scan(two_scenes(), fixed_detector([FACE]), cut_threshold=27.0)
     assert len(detections) == 30
     assert cuts == [15]
+    assert shape == two_scenes()[0].shape[:2]
 
 
 @pytest.mark.ffmpeg
-def test_restore_video_pastes_restored_faces(tmp_path: Path) -> None:
+def test_restore_video_pastes_restored_faces(
+    tmp_path: Path, fixed_detector: Callable[[list[Box]], FaceDetector]
+) -> None:
     source = tmp_path / "in.mp4"
     write_video(source, two_scenes(), fps=25.0, crf=0)
 
@@ -173,7 +169,7 @@ def test_restore_video_pastes_restored_faces(tmp_path: Path) -> None:
         return [np.zeros_like(f) for f in frames]
 
     output = tmp_path / "out.mp4"
-    shots = restore_video(source, output, FixedDetector([FACE]), black, SMALL)
+    shots = restore_video(source, output, fixed_detector([FACE]), black, SMALL)
     assert [(s.start, s.end) for s in shots] == [(0, 15), (15, 30)]
     frames = list(iter_frames(output))
     assert len(frames) == 30
@@ -183,11 +179,11 @@ def test_restore_video_pastes_restored_faces(tmp_path: Path) -> None:
 
 
 @pytest.mark.ffmpeg
-def test_show_crops_draws_the_box(tmp_path: Path) -> None:
+def test_show_crops_draws_the_box(tmp_path: Path, fixed_detector: Callable[[list[Box]], FaceDetector]) -> None:
     source = tmp_path / "in.mp4"
     write_video(source, two_scenes(10), fps=25.0, crf=0)
     output = tmp_path / "crops.mp4"
-    restore_video(source, output, FixedDetector([FACE]), None, SMALL)
+    restore_video(source, output, fixed_detector([FACE]), None, SMALL)
     frame = next(iter_frames(output))
     crop = crops_for(np.array([[*FACE.center, FACE.side]]), (480, 640), 2.0)[0]
     edge = frame[crop.y + crop.side // 2, crop.x]
@@ -196,10 +192,10 @@ def test_show_crops_draws_the_box(tmp_path: Path) -> None:
 
 
 @pytest.mark.ffmpeg
-def test_restore_video_keeps_the_audio(tmp_path: Path) -> None:
+def test_restore_video_keeps_the_audio(tmp_path: Path, fixed_detector: Callable[[list[Box]], FaceDetector]) -> None:
     ffmpeg, ffprobe = shutil.which("ffmpeg"), shutil.which("ffprobe")
-    if ffprobe is None or ffmpeg is None:
-        pytest.skip("needs ffprobe")
+    assert ffmpeg is not None  # the ffmpeg marker checks both
+    assert ffprobe is not None
     silent = tmp_path / "silent.mp4"
     write_video(silent, two_scenes(10), fps=25.0)
     source = tmp_path / "in.mp4"
@@ -209,7 +205,7 @@ def test_restore_video_keeps_the_audio(tmp_path: Path) -> None:
         check=True,
     )  # fmt: skip
     output = tmp_path / "out.mp4"
-    restore_video(source, output, FixedDetector([FACE]), lambda frames: frames, SMALL)
+    restore_video(source, output, fixed_detector([FACE]), lambda frames: frames, SMALL)
     probe = subprocess.run(
         [ffprobe, "-v", "error", "-show_entries", "stream=codec_type", "-of", "json", str(output)],
         check=True,
@@ -218,6 +214,31 @@ def test_restore_video_keeps_the_audio(tmp_path: Path) -> None:
     )
     kinds = {s["codec_type"] for s in json.loads(probe.stdout)["streams"]}
     assert kinds == {"video", "audio"}
+
+
+@pytest.mark.parametrize(
+    ("options", "message"),
+    [
+        ({"size": 500}, "divisible by 32"),
+        ({"window": 48}, "8k \\+ 1"),
+        ({"overlap": 49}, "overlap"),
+        ({"scale": 0.0}, "scale must be above 0"),
+        ({"crop_scale": -1.0}, "crop_scale"),
+    ],
+)
+def test_restore_config_rejects_settings_ltx_cannot_use(options: dict[str, float], message: str) -> None:
+    with pytest.raises(ValueError, match=message):
+        RestoreConfig(**options)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "big"])
+def test_restore_rejects_a_bad_scale_before_reading_the_video(
+    tmp_path: Path, value: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    with pytest.raises(SystemExit) as stopped:
+        main(["restore", str(tmp_path / "missing.mp4"), str(tmp_path / "out.mp4"), "--show-crops", "--scale", value])
+    assert stopped.value.code == 2  # argparse usage error, raised before any work
+    assert "--scale" in capsys.readouterr().err
 
 
 def test_restore_needs_models_unless_showing_crops(tmp_path: Path) -> None:
@@ -256,7 +277,9 @@ def test_scaled_crops_stay_inside_an_even_output() -> None:
 
 
 @pytest.mark.ffmpeg
-def test_restore_video_can_enlarge_the_output(tmp_path: Path) -> None:
+def test_restore_video_can_enlarge_the_output(
+    tmp_path: Path, fixed_detector: Callable[[list[Box]], FaceDetector]
+) -> None:
     source = tmp_path / "in.mp4"
     write_video(source, two_scenes(), fps=25.0, crf=0)
 
@@ -265,7 +288,7 @@ def test_restore_video_can_enlarge_the_output(tmp_path: Path) -> None:
 
     output = tmp_path / "out.mp4"
     config = RestoreConfig(size=64, window=9, overlap=2, scale=2.0)
-    restore_video(source, output, FixedDetector([FACE]), black, config)
+    restore_video(source, output, fixed_detector([FACE]), black, config)
     frames = list(iter_frames(output))
     assert frames[0].shape == (960, 1280, 3)
     assert frames[0][460, 620].max() < 30  # the face center, at twice the coordinates

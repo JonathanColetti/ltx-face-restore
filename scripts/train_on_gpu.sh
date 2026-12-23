@@ -12,6 +12,9 @@
 # uv.lock, package versions, model and dataset revisions, GPU info, and the full stdout of every step.
 set -euo pipefail
 
+# Run outputs go to their own branch of OUTPUT_REPO, so its main branch holds only the LoRA, workflow and card.
+RUNS_BRANCH=${RUNS_BRANCH:-runs}
+
 DATASET_REPO=${DATASET_REPO:-} OUTPUT_REPO=${OUTPUT_REPO:-} UPLOAD_PATH=${UPLOAD_PATH:-.} COMPARE_LORA=${COMPARE_LORA:-}
 LTX_COMMIT=${LTX_COMMIT:-c3a7efb18256cba2d76cc32f5b47811d7c9ad642}
 MODEL_REPO=Lightricks/LTX-2.5
@@ -44,26 +47,18 @@ upload() {
   local logs_path=logs
   [ "$UPLOAD_PATH" = . ] || logs_path=$UPLOAD_PATH/logs
   if [ -d "$WORK/outputs" ]; then
-    hf upload "$OUTPUT_REPO" "$WORK/outputs" "$UPLOAD_PATH" --exclude "*state.pt" --commit-message "Training run outputs"
+    hf upload --revision "$RUNS_BRANCH" "$OUTPUT_REPO" "$WORK/outputs" "$UPLOAD_PATH" --exclude "*state.pt" --exclude "*.onnx" \
+      --commit-message "Training run outputs"
   fi
-  hf upload "$OUTPUT_REPO" "$LOGS" "$logs_path" --commit-message "Training run logs"
+  hf upload --revision "$RUNS_BRANCH" "$OUTPUT_REPO" "$LOGS" "$logs_path" --commit-message "Training run logs"
 }
 trap upload EXIT
 
 step "trainer at $LTX_COMMIT"
 [ -d "$WORK/LTX-2" ] || git clone --quiet https://github.com/Lightricks/LTX-2.git "$WORK/LTX-2"
 git -C "$WORK/LTX-2" checkout --quiet "$LTX_COMMIT"
-# The optional natten extra points at an index that now returns 404 and blocks resolution; drop it.
-python3 - "$WORK/LTX-2/packages/ltx-core/pyproject.toml" <<'PY'
-import re, sys
-from pathlib import Path
-path = Path(sys.argv[1])
-text = path.read_text()
-text = re.sub(r"\nnatten = \[\n.*?\n\]\n", "\n", text, flags=re.S)
-text = re.sub(r'natten = \{ index = "natten" \}\n', "", text)
-text = re.sub(r'\n\[\[tool\.uv\.index\]\]\nname = "natten"\n.*?explicit = true\n', "\n", text, flags=re.S)
-path.write_text(text)
-PY
+# The optional natten extra points at an index that returns 404 and blocks resolution, so drop it.
+python3 "$REPO_DIR/scripts/drop_natten.py" "$WORK/LTX-2/packages/ltx-core/pyproject.toml"
 git -C "$WORK/LTX-2" diff > "$LOGS/ltx-2.patch"
 (cd "$WORK/LTX-2" && uv sync --quiet)
 
