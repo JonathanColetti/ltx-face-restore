@@ -43,8 +43,12 @@ smoother, but the face is not much sharper (Laplacian variance 111 against 115) 
 warmer. The output keeps the input resolution, so on 360p video the face is restored at 512 px and then shrunk
 back to about 330 px, which throws most of the new detail away.
 
-**Credit (CC BY):** "Botox in a bottle? I put Revox Line Relaxer to the test" by The Honest Channel
-(youtube.com/watch?v=Ec_lQgZ9wlg), via [FineVideo](https://huggingface.co/datasets/HuggingFaceFV/finevideo).
+## Credits and what is published
+
+Every clip shown comes from a CC BY YouTube video, credited with links in the main README under
+[Results](../../README.md#results). The scores above include the third test clip, from a debate compilation
+(youtube.com/watch?v=GKCxRcuLm8o). Its uploader links to the full debate on another channel, so their CC BY label
+may not be theirs to give. That shot was cut from the published videos, and later checks leave the clip out.
 
 ## Speed and memory
 

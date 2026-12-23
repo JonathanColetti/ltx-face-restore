@@ -124,8 +124,10 @@ Good to know:
 
 - **One face per shot.** It splits the video at scene cuts and follows the face that is largest when it first
   appears. Shots where it finds that face in less than half the frames are left as they are.
-- **The output keeps your resolution.** On low resolution video the restored face is shrunk back down, so a 360p
-  video gets cleaner but not much sharper.
+- **Low resolution video:** add `--scale auto`. The output is then enlarged until the face reaches the 512 px the
+  model works at (at most 4x, and at most 3840 px wide), so the restored detail is kept. Only the face gets new
+  detail. The rest of the frame is enlarged with ordinary resizing. Without it, the output keeps your resolution and
+  a 360p video gets cleaner but not much sharper. You can also give a number, such as `--scale 2`.
 - **Tested end to end** on test clips inside full frames and on a real 360p video. It scores a little below running
   the LoRA on face clips directly. See [results/restore-check](results/restore-check).
 
@@ -402,11 +404,22 @@ get small details of expression wrong, such as the shape of the mouth.*
 
 *Validation clip during training. Columns: degraded input, step 0, step 2000, original.*
 
-**Credits (CC BY)** for the clips on this page:
+**Credits.** The pictures on this page and the videos in the
+[model repo](https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora) use clips from these YouTube videos,
+each shared by its creator under the [Creative Commons Attribution license (CC BY 3.0)](https://creativecommons.org/licenses/by/3.0/).
+The clips were cut, cropped, resized, degraded on purpose and run through the models shown, so they differ from the
+originals. The creators do not endorse this project.
 
-- "FRENCH MUSLIM FOOTBALLER REFUSES TO HOLD ALCOHOL" by Smile 2 Jannah (youtube.com/watch?v=3nJexBvb5UY)
-- "Tamil speaking countries in world! | ThamizhQ" by WHY (youtube.com/watch?v=7UQMqOkGD8M)
-- "Why Is Pyrocynical Wearing Makeup?" by Cold Ones Clips (youtube.com/watch?v=1rxyrZUtm_g)
+| Video | Creator | Used in |
+| --- | --- | --- |
+| [FRENCH MUSLIM FOOTBALLER REFUSES TO HOLD ALCOHOL](https://www.youtube.com/watch?v=3nJexBvb5UY) | Smile 2 Jannah | demo, test comparison, evaluation and ComfyUI samples, restore check |
+| [Tamil speaking countries in world! ThamizhQ](https://www.youtube.com/watch?v=7UQMqOkGD8M) | WHY | demo, test comparison, evaluation samples, restore check |
+| [Why Is Pyrocynical Wearing Makeup?](https://www.youtube.com/watch?v=1rxyrZUtm_g) | Cold Ones Clips | validation picture and training samples |
+| [2016 Decided: Post election analysis panel](https://www.youtube.com/watch?v=KqygzQmEuhA) | Ford School of Public Policy | restore check, upscale check |
+| [Carnivore Diet: Crazy delicious, or just plain crazy? Ep47](https://www.youtube.com/watch?v=SmtJ5Cy4jCM) | The Dr. Gundry Podcast | upscale check |
+| [Botox in a bottle? I put Revox Line Relaxer to the test](https://www.youtube.com/watch?v=Ec_lQgZ9wlg) | The Honest Channel, found through [FineVideo](https://huggingface.co/datasets/HuggingFaceFV/finevideo) | real footage in the restore and upscale checks |
+
+If you appear in one of these and want it removed, open an issue and it will be taken down.
 
 ### Training run
 
@@ -634,7 +647,7 @@ outputs, and those logs are uploaded with the dataset and the model.
 - [x] A ComfyUI workflow with these settings already applied
 - [x] A `restore` command for whole videos, tested on an A100
 - [ ] Evaluation on real (not synthetic) low quality footage, and on more test channels
-- [ ] Output at a higher resolution than the input, so low resolution video gets sharper
+- [x] `--scale` to enlarge low resolution video, so the restored face keeps its detail
 - [ ] More than one face per shot
 - [ ] Public release
 
