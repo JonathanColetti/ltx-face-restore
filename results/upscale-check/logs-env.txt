@@ -1,0 +1,3 @@
+ltx-2 c3a7efb18256cba2d76cc32f5b47811d7c9ad642
+ltx-face-restore unknown
+NVIDIA A100 80GB PCIe, 81920 MiB, 620.70.06

@@ -12,6 +12,9 @@ Steps, all deterministic for a given build:
    sha256(channel) mod 100 falls below --test-percent or the next --val-percent.
 4. Build (degraded, clean) pairs for each split with its own seed.
 5. Write manifest.jsonl, CREDITS.md, stats.json and README.md (the dataset card).
+
+--exclude takes a JSON list of clips to leave out (rows with a "clean" path, like
+results/dataset-audit/removals.json), so a rebuild drops the same clips as scripts/remove_clips.py.
 """
 
 import argparse
@@ -88,10 +91,13 @@ def select(
 ) -> tuple[list[Row], Counter[str]]:
     reasons: Counter[str] = Counter()
     passed: dict[str, list[Row]] = defaultdict(list)
+    excluded = excluded_stems(args.exclude)
     for row in clips:
         scores = realness.get(str(row["clip"]), {"realness": None, "colourfulness": None})
         clip = {**row, "motion": motion[str(row["clip"])], **scores}
-        if args.min_realness > 0 and (clip["realness"] is None or float(clip["realness"]) < args.min_realness):
+        if Path(str(clip["clip"])).stem in excluded:
+            reasons["excluded"] += 1
+        elif args.min_realness > 0 and (clip["realness"] is None or float(clip["realness"]) < args.min_realness):
             reasons["not a real person"] += 1
         elif clip["colourfulness"] is not None and float(clip["colourfulness"]) < args.min_colourfulness:
             reasons["black and white"] += 1
@@ -112,6 +118,13 @@ def select(
     return sorted(kept, key=lambda c: str(c["clip"])), reasons
 
 
+def excluded_stems(path: Path | None) -> set[str]:
+    """Clip stems (`<video>_f<start>`) listed in an exclude file of rows with a `clean` pair path."""
+    if path is None:
+        return set()
+    return {Path(str(row["clean"])).stem.removesuffix("_w0") for row in json.loads(path.read_text())}
+
+
 def quantiles(values: list[float]) -> dict[str, float]:
     if not values:
         return {}
@@ -123,6 +136,23 @@ def quantiles(values: list[float]) -> dict[str, float]:
         "p75": cuts[14],
         "max": max(values),
     }
+
+
+def version_notes(stats: Row) -> list[str]:
+    removed = stats.get("removed")
+    if not removed:
+        return []
+    return [
+        "## Versions",
+        "",
+        f"- **v2:** {removed['clips']} clips removed after an audit found that their faces come from footage",
+        "  the uploader did not film (TV, sports broadcasts, films, celebrity photos), so the CC BY label on those",
+        "  videos may not be theirs to give. The list and reasons are in `logs/audit-removals.json` and",
+        "  [results/dataset-audit](https://github.com/JonathanColetti/ltx-face-restore/tree/main/results/dataset-audit).",
+        "  Every other clip, pair and degradation is unchanged.",
+        f"- **v1:** {removed['clips_before']} clips.",
+        "",
+    ]
 
 
 def write_card(release: Path, stats: Row, args: argparse.Namespace) -> None:
@@ -166,6 +196,7 @@ def write_card(release: Path, stats: Row, args: argparse.Namespace) -> None:
             for name, s in splits.items()
         ),
         "",
+        *version_notes(stats),
         "## Use it",
         "",
         "```bash",
@@ -238,6 +269,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--train-copies", type=int, default=2, help="degraded versions of each training clip")
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--repo-id", help="Hugging Face dataset repo, for the download commands in the card")
+    parser.add_argument("--exclude", type=Path, help="JSON list of clips to leave out, by their clean pair path")
     return parser.parse_args()
 
 

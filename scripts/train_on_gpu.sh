@@ -4,13 +4,15 @@
 #   DATASET_REPO=user/ltx-face-restore-pairs OUTPUT_REPO=user/ltx-face-restore-ic-lora scripts/train_on_gpu.sh
 #
 # For a smoke test, DATA=/path/to/local/release STEPS=20 with no OUTPUT_REPO skips the download and upload.
+# UPLOAD_PATH puts the run in a folder of OUTPUT_REPO (default: its root). COMPARE_LORA=name=repo/file adds
+# an earlier LoRA to the evaluation, scored on the same clips.
 #
 # Needs a Hugging Face login with access to Lightricks/LTX-2.5. Everything needed to repeat the run
 # lands in $WORK/logs and is uploaded with the checkpoints: resolved config, trainer commit and
 # uv.lock, package versions, model and dataset revisions, GPU info, and the full stdout of every step.
 set -euo pipefail
 
-DATASET_REPO=${DATASET_REPO:-} OUTPUT_REPO=${OUTPUT_REPO:-}
+DATASET_REPO=${DATASET_REPO:-} OUTPUT_REPO=${OUTPUT_REPO:-} UPLOAD_PATH=${UPLOAD_PATH:-.} COMPARE_LORA=${COMPARE_LORA:-}
 LTX_COMMIT=${LTX_COMMIT:-c3a7efb18256cba2d76cc32f5b47811d7c9ad642}
 MODEL_REPO=Lightricks/LTX-2.5
 MODEL_FILES=(
@@ -39,10 +41,12 @@ upload() {
   [ -n "$OUTPUT_REPO" ] || return 0
   step "upload to $OUTPUT_REPO (exit status $status)"
   hf repos create "$OUTPUT_REPO" --private --exist-ok
+  local logs_path=logs
+  [ "$UPLOAD_PATH" = . ] || logs_path=$UPLOAD_PATH/logs
   if [ -d "$WORK/outputs" ]; then
-    hf upload "$OUTPUT_REPO" "$WORK/outputs" . --exclude "*state.pt" --commit-message "Training run outputs"
+    hf upload "$OUTPUT_REPO" "$WORK/outputs" "$UPLOAD_PATH" --exclude "*state.pt" --commit-message "Training run outputs"
   fi
-  hf upload "$OUTPUT_REPO" "$LOGS" logs --commit-message "Training run logs"
+  hf upload "$OUTPUT_REPO" "$LOGS" "$logs_path" --commit-message "Training run logs"
 }
 trap upload EXIT
 
@@ -114,6 +118,11 @@ if hf download "$BASELINE_REPO" "$BASELINE_FILE" --local-dir "$MODELS/baselines"
   METHODS+=(--method "lightricks-restore=$MODELS/baselines/$BASELINE_FILE")
 else
   echo "no access to $BASELINE_REPO, skipping that baseline"
+fi
+if [ -n "$COMPARE_LORA" ]; then
+  name=${COMPARE_LORA%%=*} spec=${COMPARE_LORA#*=}
+  hf download "${spec%/*}" "${spec##*/}" --local-dir "$MODELS/compare" --quiet
+  METHODS+=(--method "$name=$MODELS/compare/${spec##*/}")
 fi
 # Metric packages go into the trainer's venv so its CUDA torch build is kept (uv run --with would swap it).
 (cd "$WORK/LTX-2" && uv pip install --quiet lpips scikit-image opencv-python-headless)

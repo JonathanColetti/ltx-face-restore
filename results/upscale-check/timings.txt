@@ -1,0 +1,4 @@
+real 453 s
+real-scale-auto 444 s
+upscale-scale-2 824 s
+upscale-scale-1 795 s
