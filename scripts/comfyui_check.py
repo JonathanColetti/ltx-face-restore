@@ -192,7 +192,7 @@ def main() -> None:
     rn.add_argument("--prompt", type=Path, required=True, help="API-format prompt from export")
     rn.add_argument("--pairs", type=Path, required=True, help="pairs/test folder with dataset.jsonl")
     rn.add_argument("--comfyui", type=Path, required=True, help="ComfyUI folder (input/ and output/)")
-    rn.add_argument("--lora", default="ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors")
+    rn.add_argument("--lora", default="ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors")
     rn.add_argument("--output", type=Path, required=True)
     rn.add_argument("--limit", type=int)
     rn.add_argument("--seed", type=int, default=0)

@@ -188,10 +188,10 @@
       "title": "Model Links",
       "properties": {},
       "widgets_values": [
-        "## Model Links\n\n**LTX-2.5 Model Weights**\n\nMake sure to click the \"Agree and Access\" button the first time you download.\n\n- [ Distilled model - ltx-2.5-22b-distilled-transformer-bf16.safetensors ](https://huggingface.co/Lightricks/LTX-2.5/blob/main/diffusion_models/ltx-2.5-22b-distilled-transformer-bf16.safetensors)\n\n- [ IC-LoRA Face Restore - ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors ](https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora/blob/main/ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors)\n\n- [ Audio VAE - ltx-2.5-audio-vae-bf16.safetensors ](https://huggingface.co/Lightricks/LTX-2.5/blob/main/vae/ltx-2.5-audio-vae-bf16.safetensors)\n\n- Video VAE - one of these:\n  - [ Diffusion decoder ltx-2.5-video-vae-bf16.safetensors ](https://huggingface.co/Lightricks/LTX-2.5/blob/main/vae/ltx-2.5-video-vae-bf16.safetensors) - Best quality\n  - [ Convolutional decoder - ltx-2.5-video-vae-conv-bf16.safetensors ](https://huggingface.co/Lightricks/LTX-2.5/blob/main/vae/ltx-2.5-video-vae-conv-bf16.safetensors) - Lower memory & faster\n\n\n**Text Encoder - finetuned for LTX-2.5**\n- [gemma4-12b-with-proj-ltx-2.5-bf16.safetensors](https://huggingface.co/Lightricks/LTX-2.5/blob/main/text_encoders/gemma4-12b-with-proj-ltx-2.5-bf16.safetensors)\n\n**Text Enhancer**\n- [Google Gemma 4 E2B IT](https://huggingface.co/Comfy-Org/gemma-4/blob/main/text_encoders/gemma4_e2b_it_bf16.safetensors)\n\n\n**Model Storage Location**\n\n```\n📂 ComfyUI/\n├── 📂 models/\n│   ├── 📂 text_encoders/\n│   │      ├── gemma4-12b-with-proj-ltx-2.5-bf16.safetensors\n│   │      └── gemma4_e2b_it_bf16.safetensors\n│   ├── 📂 loras/\n│   │      └── ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors\n│   ├── 📂 diffusion_models/\n│   │      └── ltx-2.5-22b-distilled-transformer-bf16.safetensors\n│   ├── 📂 vae/\n│   │      └── ltx-2.5-audio-vae-bf16.safetensors\n│   │      └── ltx-2.5-video-vae-conv-bf16.safetensors / ltx-2.5-video-vae-bf16.safetensors\n```\n\n## Report Issues\n\nThe face-restore LoRA or these settings: https://github.com/JonathanColetti/ltx-face-restore/issues\n\nThe workflow itself:\nTo report any issues when running this workflow, [go to GitHub](https://github.com/Lightricks/ComfyUI-LTXVideo/issues)\n"
+        "## Model Links\n\n**LTX-2.5 Model Weights**\n\nMake sure to click the \"Agree and Access\" button the first time you download.\n\n- [ Distilled model - ltx-2.5-22b-distilled-transformer-bf16.safetensors ](https://huggingface.co/Lightricks/LTX-2.5/blob/main/diffusion_models/ltx-2.5-22b-distilled-transformer-bf16.safetensors)\n\n- [ IC-LoRA Face Restore - ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors ](https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora/blob/main/ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors)\n\n- [ Audio VAE - ltx-2.5-audio-vae-bf16.safetensors ](https://huggingface.co/Lightricks/LTX-2.5/blob/main/vae/ltx-2.5-audio-vae-bf16.safetensors)\n\n- Video VAE - one of these:\n  - [ Diffusion decoder ltx-2.5-video-vae-bf16.safetensors ](https://huggingface.co/Lightricks/LTX-2.5/blob/main/vae/ltx-2.5-video-vae-bf16.safetensors) - Best quality\n  - [ Convolutional decoder - ltx-2.5-video-vae-conv-bf16.safetensors ](https://huggingface.co/Lightricks/LTX-2.5/blob/main/vae/ltx-2.5-video-vae-conv-bf16.safetensors) - Lower memory & faster\n\n\n**Text Encoder - finetuned for LTX-2.5**\n- [gemma4-12b-with-proj-ltx-2.5-bf16.safetensors](https://huggingface.co/Lightricks/LTX-2.5/blob/main/text_encoders/gemma4-12b-with-proj-ltx-2.5-bf16.safetensors)\n\n**Text Enhancer**\n- [Google Gemma 4 E2B IT](https://huggingface.co/Comfy-Org/gemma-4/blob/main/text_encoders/gemma4_e2b_it_bf16.safetensors)\n\n\n**Model Storage Location**\n\n```\n📂 ComfyUI/\n├── 📂 models/\n│   ├── 📂 text_encoders/\n│   │      ├── gemma4-12b-with-proj-ltx-2.5-bf16.safetensors\n│   │      └── gemma4_e2b_it_bf16.safetensors\n│   ├── 📂 loras/\n│   │      └── ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors\n│   ├── 📂 diffusion_models/\n│   │      └── ltx-2.5-22b-distilled-transformer-bf16.safetensors\n│   ├── 📂 vae/\n│   │      └── ltx-2.5-audio-vae-bf16.safetensors\n│   │      └── ltx-2.5-video-vae-conv-bf16.safetensors / ltx-2.5-video-vae-bf16.safetensors\n```\n\n## Report Issues\n\nThe face-restore LoRA or these settings: https://github.com/JonathanColetti/ltx-face-restore/issues\n\nThe workflow itself:\nTo report any issues when running this workflow, [go to GitHub](https://github.com/Lightricks/ComfyUI-LTXVideo/issues)\n"
       ],
       "widgets_values_named": {
-        "text": "## Model Links\n\n**LTX-2.5 Model Weights**\n\nMake sure to click the \"Agree and Access\" button the first time you download.\n\n- [ Distilled model - ltx-2.5-22b-distilled-transformer-bf16.safetensors ](https://huggingface.co/Lightricks/LTX-2.5/blob/main/diffusion_models/ltx-2.5-22b-distilled-transformer-bf16.safetensors)\n\n- [ IC-LoRA Face Restore - ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors ](https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora/blob/main/ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors)\n\n- [ Audio VAE - ltx-2.5-audio-vae-bf16.safetensors ](https://huggingface.co/Lightricks/LTX-2.5/blob/main/vae/ltx-2.5-audio-vae-bf16.safetensors)\n\n- Video VAE - one of these:\n  - [ Diffusion decoder ltx-2.5-video-vae-bf16.safetensors ](https://huggingface.co/Lightricks/LTX-2.5/blob/main/vae/ltx-2.5-video-vae-bf16.safetensors) - Best quality\n  - [ Convolutional decoder - ltx-2.5-video-vae-conv-bf16.safetensors ](https://huggingface.co/Lightricks/LTX-2.5/blob/main/vae/ltx-2.5-video-vae-conv-bf16.safetensors) - Lower memory & faster\n\n\n**Text Encoder - finetuned for LTX-2.5**\n- [gemma4-12b-with-proj-ltx-2.5-bf16.safetensors](https://huggingface.co/Lightricks/LTX-2.5/blob/main/text_encoders/gemma4-12b-with-proj-ltx-2.5-bf16.safetensors)\n\n**Text Enhancer**\n- [Google Gemma 4 E2B IT](https://huggingface.co/Comfy-Org/gemma-4/blob/main/text_encoders/gemma4_e2b_it_bf16.safetensors)\n\n\n**Model Storage Location**\n\n```\n📂 ComfyUI/\n├── 📂 models/\n│   ├── 📂 text_encoders/\n│   │      ├── gemma4-12b-with-proj-ltx-2.5-bf16.safetensors\n│   │      └── gemma4_e2b_it_bf16.safetensors\n│   ├── 📂 loras/\n│   │      └── ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors\n│   ├── 📂 diffusion_models/\n│   │      └── ltx-2.5-22b-distilled-transformer-bf16.safetensors\n│   ├── 📂 vae/\n│   │      └── ltx-2.5-audio-vae-bf16.safetensors\n│   │      └── ltx-2.5-video-vae-conv-bf16.safetensors / ltx-2.5-video-vae-bf16.safetensors\n```\n\n## Report Issues\n\nThe face-restore LoRA or these settings: https://github.com/JonathanColetti/ltx-face-restore/issues\n\nThe workflow itself:\nTo report any issues when running this workflow, [go to GitHub](https://github.com/Lightricks/ComfyUI-LTXVideo/issues)\n"
+        "text": "## Model Links\n\n**LTX-2.5 Model Weights**\n\nMake sure to click the \"Agree and Access\" button the first time you download.\n\n- [ Distilled model - ltx-2.5-22b-distilled-transformer-bf16.safetensors ](https://huggingface.co/Lightricks/LTX-2.5/blob/main/diffusion_models/ltx-2.5-22b-distilled-transformer-bf16.safetensors)\n\n- [ IC-LoRA Face Restore - ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors ](https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora/blob/main/ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors)\n\n- [ Audio VAE - ltx-2.5-audio-vae-bf16.safetensors ](https://huggingface.co/Lightricks/LTX-2.5/blob/main/vae/ltx-2.5-audio-vae-bf16.safetensors)\n\n- Video VAE - one of these:\n  - [ Diffusion decoder ltx-2.5-video-vae-bf16.safetensors ](https://huggingface.co/Lightricks/LTX-2.5/blob/main/vae/ltx-2.5-video-vae-bf16.safetensors) - Best quality\n  - [ Convolutional decoder - ltx-2.5-video-vae-conv-bf16.safetensors ](https://huggingface.co/Lightricks/LTX-2.5/blob/main/vae/ltx-2.5-video-vae-conv-bf16.safetensors) - Lower memory & faster\n\n\n**Text Encoder - finetuned for LTX-2.5**\n- [gemma4-12b-with-proj-ltx-2.5-bf16.safetensors](https://huggingface.co/Lightricks/LTX-2.5/blob/main/text_encoders/gemma4-12b-with-proj-ltx-2.5-bf16.safetensors)\n\n**Text Enhancer**\n- [Google Gemma 4 E2B IT](https://huggingface.co/Comfy-Org/gemma-4/blob/main/text_encoders/gemma4_e2b_it_bf16.safetensors)\n\n\n**Model Storage Location**\n\n```\n📂 ComfyUI/\n├── 📂 models/\n│   ├── 📂 text_encoders/\n│   │      ├── gemma4-12b-with-proj-ltx-2.5-bf16.safetensors\n│   │      └── gemma4_e2b_it_bf16.safetensors\n│   ├── 📂 loras/\n│   │      └── ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors\n│   ├── 📂 diffusion_models/\n│   │      └── ltx-2.5-22b-distilled-transformer-bf16.safetensors\n│   ├── 📂 vae/\n│   │      └── ltx-2.5-audio-vae-bf16.safetensors\n│   │      └── ltx-2.5-video-vae-conv-bf16.safetensors / ltx-2.5-video-vae-bf16.safetensors\n```\n\n## Report Issues\n\nThe face-restore LoRA or these settings: https://github.com/JonathanColetti/ltx-face-restore/issues\n\nThe workflow itself:\nTo report any issues when running this workflow, [go to GitHub](https://github.com/Lightricks/ComfyUI-LTXVideo/issues)\n"
       },
       "color": "#432",
       "bgcolor": "#653"
@@ -1134,8 +1134,8 @@
             "directory": "text_encoders"
           },
           {
-            "name": "ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors",
-            "url": "https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora/resolve/main/ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors",
+            "name": "ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors",
+            "url": "https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora/resolve/main/ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors",
             "directory": "loras"
           }
         ]
@@ -1146,7 +1146,7 @@
         "ltx-2.5-22b-distilled-transformer-bf16.safetensors",
         "gemma4_e2b_it_bf16.safetensors",
         "gemma4-12b-with-proj-ltx-2.5-bf16.safetensors",
-        "ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors",
+        "ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors",
         1
       ],
       "widgets_values_named": {
@@ -1155,7 +1155,7 @@
         "ltx_2.5_model_checkpoint": "ltx-2.5-22b-distilled-transformer-bf16.safetensors",
         "gemma4_e2b_enhancer": "gemma4_e2b_it_bf16.safetensors",
         "gemma4_12b_encoder": "gemma4-12b-with-proj-ltx-2.5-bf16.safetensors",
-        "ic_lora": "ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors",
+        "ic_lora": "ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors",
         "lora strength": 1
       }
     },
@@ -1178,7 +1178,7 @@
       "title": "Face restore: modified workflow",
       "properties": {},
       "widgets_values": [
-        "## Face restore: modified workflow\n\n**Changed by ltx-face-restore** from Lightricks' `LTX-2.5_V2V_ICLoRA_Single_Stage_Distilled.json`\n(ComfyUI-LTXVideo `ced6bad`). Only these settings differ:\n\n- **Load Models**: IC-LoRA is `ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors` (was Deblur), strength 1\n- **Input Parameters**: use image input **off** (was on)\n- **Source Video**: frames resized to **512** px (was 544), the training size\n- **Prompt (positive)**: the training caption\n- **Sampler**: noise seed 0 (was 42), the evaluation seed\n- **Load Image** replaced by a blank **Empty Image** (Load Image needs a real file even when unused); to open on a\n  still, swap it back to Load Image and turn use image input on\n- these notes\n\nLoad a **512x512 face clip** (49 frames) in **Load Video** and run. Keep the prompt as it is.\n\n**License.** This workflow is a Derivative of LTX-2 (ComfyUI-LTXVideo) under the LTX-2 Community License; the\nLoRA is a Derivative of LTX-2.5 under the LTX-2.x Community License. Both are subject to their use restrictions\n(Attachment A) in full. Entities with annual revenue of $10M or more need a paid license from Lightricks\n(licensing@ltx.io) for any use other than a Non-Commercial Purpose as those licenses define it.\n\nUsage, results and issues: https://github.com/JonathanColetti/ltx-face-restore\n"
+        "## Face restore: modified workflow\n\n**Changed by ltx-face-restore** from Lightricks' `LTX-2.5_V2V_ICLoRA_Single_Stage_Distilled.json`\n(ComfyUI-LTXVideo `ced6bad`). Only these settings differ:\n\n- **Load Models**: IC-LoRA is `ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors` (was Deblur), strength 1\n- **Input Parameters**: use image input **off** (was on)\n- **Source Video**: frames resized to **512** px (was 544), the training size\n- **Prompt (positive)**: the training caption\n- **Sampler**: noise seed 0 (was 42), the evaluation seed\n- **Load Image** replaced by a blank **Empty Image** (Load Image needs a real file even when unused); to open on a\n  still, swap it back to Load Image and turn use image input on\n- these notes\n\nLoad a **512x512 face clip** (49 frames) in **Load Video** and run. Keep the prompt as it is.\n\n**License.** This workflow is a Derivative of LTX-2 (ComfyUI-LTXVideo) under the LTX-2 Community License; the\nLoRA is a Derivative of LTX-2.5 under the LTX-2.x Community License. Both are subject to their use restrictions\n(Attachment A) in full. Entities with annual revenue of $10M or more need a paid license from Lightricks\n(licensing@ltx.io) for any use other than a Non-Commercial Purpose as those licenses define it.\n\nUsage, results and issues: https://github.com/JonathanColetti/ltx-face-restore\n"
       ],
       "color": "#432",
       "bgcolor": "#653"
@@ -2061,18 +2061,18 @@
               "Node name for S&R": "LTXICLoRALoaderModelOnly",
               "models": [
                 {
-                  "name": "ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors",
-                  "url": "https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora/resolve/main/ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors",
+                  "name": "ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors",
+                  "url": "https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora/resolve/main/ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors",
                   "directory": "loras"
                 }
               ]
             },
             "widgets_values": [
-              "ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors",
+              "ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors",
               1
             ],
             "widgets_values_named": {
-              "lora_name": "ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors",
+              "lora_name": "ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors",
               "strength_model": 1
             }
           }

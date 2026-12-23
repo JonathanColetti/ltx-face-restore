@@ -9,7 +9,7 @@ import pytest
 from ltx_face_restore.pairs import DEFAULT_CAPTION
 
 WORKFLOW = Path(__file__).resolve().parent.parent / "comfyui" / "ltx-2.5-face-restore.json"
-LORA = "ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors"
+LORA = "ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors"
 
 
 @pytest.fixture(scope="module")

@@ -33,7 +33,12 @@ check.
 uv run --no-project --with open_clip_torch --with opencv-python-headless \
     --with torch --index https://download.pytorch.org/whl/cpu python scripts/score_realness.py data/build
 uv run python scripts/finalize_dataset.py data/build data/release --workers 16 --repo-id <user>/ltx-face-restore-pairs
+# Dataset v2: drop the 78 clips the audit found (results/dataset-audit), keeping every other pair as it is
+uv run python scripts/remove_clips.py data/release results/dataset-audit/removals.json --repo-id <user>/ltx-face-restore-pairs
 ```
+
+`finalize_dataset.py --exclude results/dataset-audit/removals.json` also leaves those clips out, but it numbers
+the remaining clips again, so their degradations differ from dataset v2. Use `remove_clips.py` to match v2 exactly.
 
 Defaults: CLIP probability of "a photo of a real person" >= 0.5, colourfulness >= 5 (drops black and white),
 face sharpness >= 60, non-rigid motion >= 5 (drops slideshows), crop >= 512 px, at most 15 clips per

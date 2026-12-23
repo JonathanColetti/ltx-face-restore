@@ -6,7 +6,7 @@ ComfyUI, load a 512x512 face clip in **Load Video** and run.
 You need [ComfyUI](https://github.com/comfyanonymous/ComfyUI),
 [ComfyUI-LTXVideo](https://github.com/Lightricks/ComfyUI-LTXVideo), the models listed in the
 **Model Links** note of the workflow (accept the terms for LTX-2.5 and for this LoRA on Hugging Face first), and
-`ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors` in `ComfyUI/models/loras/`. Tested with ComfyUI `908b255` and
+`ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors` in `ComfyUI/models/loras/`. Tested with ComfyUI `908b255` and
 ComfyUI-LTXVideo `ced6bad` on an RTX 4090 24 GB and an A100 80 GB. See
 [`results/comfyui-check`](../results/comfyui-check).
 
@@ -19,7 +19,7 @@ Only these settings differ:
 
 | Where | Lightricks | Here |
 | --- | --- | --- |
-| Load Models: IC-LoRA | Deblur | `ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors`, strength 1 |
+| Load Models: IC-LoRA | Deblur | `ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors`, strength 1 |
 | Input Parameters: use image input | on | off |
 | Source Video: Resize Image/Mask, shorter side | 544 | 512 (the training size) |
 | Prompt (positive) | empty | the training caption |

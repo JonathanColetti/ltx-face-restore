@@ -14,14 +14,13 @@ import matplotlib.pyplot as plt
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "docs/images/results-chart.png"
 
-# Same 40 test clips in both files; KEEP was scored in a separate run.
-first = json.loads((ROOT / "results/first-run/summary.json").read_text())
-keep = json.loads((ROOT / "results/keep-vfhq/summary.json").read_text())
+# The 34 test clips that both the v0.2 run and the KEEP run scored (results/v0.2/README.md).
+shared = json.loads((ROOT / "results/v0.2/shared-34-clips.json").read_text())
 METHODS = [
-    ("Degraded input", first["degraded"]),
-    ("KEEP (VFHQ)", keep["keep-vfhq"]),
-    ("Lightricks Restore", first["lightricks-restore"]),
-    ("Ours", first["ours-step3000"]),
+    ("Degraded input", shared["degraded"]),
+    ("KEEP (VFHQ)", shared["keep-vfhq"]),
+    ("Lightricks Restore", shared["lightricks-restore"]),
+    ("Ours (v0.2)", shared["ours-step3000"]),
 ]
 PANELS = [
     ("lpips", "LPIPS, lower is better", "{:.3f}"),
@@ -38,13 +37,13 @@ def main() -> None:
     names = [name for name, _ in METHODS][::-1]
     for ax, (key, title, fmt) in zip(axes, PANELS, strict=True):
         values = [scores[key] for _, scores in METHODS][::-1]
-        colors = [OURS if name == "Ours" else OTHER for name in names]
+        colors = [OURS if name.startswith("Ours") else OTHER for name in names]
         ax.scatter(values, range(len(names)), s=110, c=colors, zorder=3, edgecolors="white", linewidths=2)
         lo, hi = min(values), max(values)
         pad = (hi - lo) * 0.18
         ax.set_xlim(lo - pad, hi + pad * 2.2)
         for y, (v, name) in enumerate(zip(values, names, strict=True)):
-            weight = "bold" if name == "Ours" else "normal"
+            weight = "bold" if name.startswith("Ours") else "normal"
             ax.annotate(
                 fmt.format(v),
                 (v, y),
@@ -64,13 +63,13 @@ def main() -> None:
             ax.spines[side].set_visible(False)
     axes[0].set_yticks(range(len(names)), names)
     for label in axes[0].get_yticklabels():
-        if label.get_text() == "Ours":
+        if label.get_text().startswith("Ours"):
             label.set_fontweight("bold")
     fig.text(
         0.01,
         0.01,
-        "40 held-out test clips, 512x512, 49 frames. Identity: SFace cosine similarity to the "
-        "clean face. Scores: results/first-run, results/keep-vfhq.",
+        "34 held-out test clips, 512x512, 49 frames. Identity: SFace cosine similarity to the "
+        "clean face. Scores: results/v0.2/shared-34-clips.json.",
         color=MUTED,
         fontsize=8.5,
     )

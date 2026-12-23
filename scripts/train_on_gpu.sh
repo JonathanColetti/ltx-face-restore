@@ -85,7 +85,10 @@ if [ -n "${STEPS:-}" ]; then sed -i "s/^  steps: .*/  steps: $STEPS/" "$LOGS/con
 step "environment"
 {
   echo "date: $(date -u +%FT%TZ)"
-  echo "ltx_face_restore_commit: $(git -C "$REPO_DIR" rev-parse HEAD 2>/dev/null || echo unknown)"
+  # A copy without git history carries its commit in a COMMIT file.
+  if [ -f "$REPO_DIR/COMMIT" ]; then commit=$(cat "$REPO_DIR/COMMIT")
+  else commit=$(git -C "$REPO_DIR" rev-parse HEAD 2>/dev/null || echo unknown); fi
+  echo "ltx_face_restore_commit: $commit"
   echo "ltx_trainer_commit: $LTX_COMMIT"
   uv run --quiet --no-project --with huggingface_hub python - "$MODEL_REPO" "$DATASET_REPO" <<'PY'
 import sys

@@ -38,7 +38,7 @@ def _build_parser() -> argparse.ArgumentParser:
     res.add_argument("input", type=Path, help="any video with a face in it")
     res.add_argument("output", type=Path, help="output .mp4, with the input audio")
     res.add_argument("--models", type=Path, help="folder with the LTX-2.5 files, laid out as in Lightricks/LTX-2.5")
-    res.add_argument("--lora", type=Path, help="ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors")
+    res.add_argument("--lora", type=Path, help="ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors")
     res.add_argument("--show-crops", action="store_true", help="draw the face crops instead of restoring (no GPU)")
     res.add_argument("--seed", type=int, default=0)
     res.add_argument("--overlap", type=int, default=8, help="frames shared by consecutive 49-frame windows")

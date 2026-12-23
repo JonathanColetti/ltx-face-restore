@@ -22,7 +22,7 @@ from ltx_face_restore.pairs import DEFAULT_CAPTION
 
 UPSTREAM_COMMIT = "ced6bad92b82f90028e1e1fd5a37527302550fc5"
 UPSTREAM_FILE = "example_workflows/2.5/LTX-2.5_V2V_ICLoRA_Single_Stage_Distilled.json"
-LORA = "ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors"
+LORA = "ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors"
 LORA_URL = f"https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora/resolve/main/{LORA}"
 DEBLUR = "ltx-2.3-22b-ic-lora-deblur-0.9.safetensors"
 REPO = "https://github.com/JonathanColetti/ltx-face-restore"

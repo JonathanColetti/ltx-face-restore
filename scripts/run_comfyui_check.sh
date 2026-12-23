@@ -14,7 +14,7 @@ DATASET_REPO=${DATASET_REPO:?set DATASET_REPO} LORA_REPO=${LORA_REPO:?set LORA_R
 OUTPUT_REPO=${OUTPUT_REPO:-} UPLOAD_PATH=${UPLOAD_PATH:-comfyui-check}
 COMFYUI_COMMIT=${COMFYUI_COMMIT:-908b255d84823bcd8449ce149bdd1ef3706a6490} LTXVIDEO_COMMIT=${LTXVIDEO_COMMIT:-ced6bad92b82f90028e1e1fd5a37527302550fc5}
 WORKFLOW=${WORKFLOW:-example_workflows/2.5/LTX-2.5_V2V_ICLoRA_Single_Stage_Distilled.json}
-LORA=ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors
+LORA=ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors
 LIMIT=${LIMIT:-10} SCORE=${SCORE:-0} SHIPPED=${SHIPPED:-0} COMFY_ARGS=${COMFY_ARGS:-}
 WORK=${WORK:-/workspace/comfyui-check}
 REPO_DIR=$(cd "$(dirname "$0")/.." && pwd)

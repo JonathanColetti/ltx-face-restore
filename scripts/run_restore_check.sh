@@ -26,7 +26,7 @@ SCORED=${SCORED:-1} REAL=${REAL:-1} UPSCALE=${UPSCALE:-1}
 # CC BY label may not be theirs to give.
 EXCLUDE=${EXCLUDE:-GKCxRcuLm8o}
 FINEVIDEO_SHARD=${FINEVIDEO_SHARD:-data/train-00000-of-01357.parquet}
-LORA=ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors
+LORA=ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors
 WORK=${WORK:-/workspace/restore-check}
 REPO_DIR=$(cd "$(dirname "$0")/.." && pwd)
 LTX=$WORK/LTX-2 MODELS=$WORK/models DATA=$WORK/data LOGS=$WORK/logs RESULTS=$WORK/results
