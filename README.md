@@ -8,7 +8,7 @@
 <p align="center">
   <a href="https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora"><img src="https://img.shields.io/badge/Model-Hugging%20Face-FFD21E?logo=huggingface&logoColor=black" alt="Model on Hugging Face"></a>
   <a href="https://huggingface.co/datasets/JonathanColetti/ltx-face-restore-pairs"><img src="https://img.shields.io/badge/Dataset-1%2C923%20CC%20BY%20clips-FFD21E?logo=huggingface&logoColor=black" alt="Dataset on Hugging Face"></a>
-  <a href="comfyui/ltx-2.5-face-restore.json"><img src="https://img.shields.io/badge/ComfyUI-ready--made%20workflow-2E6BE6" alt="ComfyUI workflow"></a>
+  <a href="comfyui/ltx-2.5-face-restore.json"><img src="https://img.shields.io/badge/ComfyUI-workflow-2E6BE6" alt="ComfyUI workflow"></a>
   <a href="https://github.com/Lightricks/LTX-2"><img src="https://img.shields.io/badge/LTX--2.5-IC--LoRA-7B3FE4" alt="LTX-2.5 IC-LoRA"></a>
   <a href="https://github.com/JonathanColetti/ltx-face-restore/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/JonathanColetti/ltx-face-restore/ci.yml?branch=main&label=tests&logo=github" alt="Tests"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/code-MIT-3DA639" alt="MIT license"></a>
@@ -17,17 +17,17 @@
 <p align="center">
   <img src="docs/images/demo.gif" alt="Before and after: degraded face video on the left of each pair, restored on the right" width="100%">
   <br>
-  <sub>Held-out test clips that were never seen in training. Left of each pair: the degraded input. Right: this LoRA.
+  <sub>Test clips the model never saw in training. Left of each pair: the degraded input. Right: this LoRA.
   Credits are under <a href="#results">Results</a>.</sub>
 </p>
 
 ## News
 
-- **2026-12-23** Ready-made ComfyUI workflow: [`comfyui/ltx-2.5-face-restore.json`](comfyui/ltx-2.5-face-restore.json).
-- **2026-12-23** ComfyUI tested: Lightricks' LTX-2.5 V2V IC-LoRA workflow runs the LoRA on an A100 and on a 24 GB
-  RTX 4090, with the same scores as the Python route. See [ComfyUI](#comfyui).
-- **2026-12-22** First release, v0.1: dataset, LoRA weights, evaluation against Lightricks Restore and a
-  VFHQ-trained model, and every log and seed needed to repeat it.
+- **23 Dec 2026** A ComfyUI workflow, ready to use: [`comfyui/ltx-2.5-face-restore.json`](comfyui/ltx-2.5-face-restore.json).
+- **23 Dec 2026** Tested in ComfyUI. The LTX-2.5 V2V IC-LoRA workflow from Lightricks runs the LoRA on an A100 and on
+  a 24 GB RTX 4090, with the same scores as the Python route. See [ComfyUI](#comfyui).
+- **22 Dec 2026** First release, v0.1: the dataset, the LoRA weights, a comparison with Lightricks Restore and with a
+  model trained on VFHQ, and every log and seed you need to repeat it.
 
 ## Contents
 
@@ -47,15 +47,15 @@
 
 ## Highlights
 
-- **Made for faces.** Lightricks' IC-LoRAs for LTX-2.5 are general-purpose; the closest, Restore, targets black and
-  white archive film. This one is trained only on face close-ups with modern damage: H.264 and JPEG compression,
-  downscaling, blur and sensor noise.
-- **Better than the official Restore LoRA and a VFHQ-trained model on faces.** On 40 held-out clips it cuts
+- **Made for faces.** The official IC-LoRAs for LTX-2.5 are general tools. The closest one, Restore, is built for
+  black and white archive film. This one is trained only on face closeups with modern damage: H.264 and JPEG
+  compression, downscaling, blur and sensor noise.
+- **Better on faces than the official Restore LoRA and a model trained on VFHQ.** On 40 unseen test clips it cuts
   perceptual error (LPIPS) by 59% from the input, 21% against Lightricks Restore and 27% against KEEP (trained on
   VFHQ), keeps identity, and flickers less. See [Results](#results).
 - **Clean data, on Hugging Face.** [1,923 clips](https://huggingface.co/datasets/JonathanColetti/ltx-face-restore-pairs)
   from 341 YouTube channels, CC BY only, with credits for every channel. No VFHQ, CelebV-HQ or other
-  non-commercial data, so the weights can be released under the LTX-2.x Community License.
+  noncommercial data, so the weights can be released under the LTX-2.x Community License.
 - **Reproducible.** Data build, filters, training and evaluation are scripted, with seeds, pinned commits and logs
   for every step.
 
@@ -68,8 +68,8 @@ From the [model repo](https://huggingface.co/JonathanColetti/ltx-face-restore-ic
 | File | Use it? |
 | --- | --- |
 | `ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors` | **Yes.** The LoRA (step 3000, 1.3 GB, ComfyUI format) |
-| `comfyui/ltx-2.5-face-restore.json` | For ComfyUI: the ready-made workflow (also in this GitHub repo) |
-| `face_restore_ic_lora/checkpoints/step_*/weights.safetensors` | Only to compare training steps; `step_03000` is the same file as above |
+| `comfyui/ltx-2.5-face-restore.json` | For ComfyUI: the workflow, ready to use (also in this GitHub repo) |
+| `face_restore_ic_lora/checkpoints/step_*/weights.safetensors` | Only to compare training steps. `step_03000` is the same file as above |
 | `face_restore_ic_lora/eval/`, `samples/`, `logs/`, `wandb/` | No. Evaluation, validation videos and training logs |
 
 It is **not a standalone model**. It runs on top of the LTX-2.5 **distilled** model from
@@ -78,25 +78,25 @@ video as the IC-LoRA reference: it restores the clip you give it, it does not ge
 
 Downloads are gated with instant approval: log in to Hugging Face, tick the two license boxes on the
 [model page](https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora) and the files unlock straight away.
-Command-line downloads need `hf auth login` first. See [License](#license) for why.
+To download from the command line, run `hf auth login` first. See [License](#license) for why.
 
 ### ComfyUI
 
-Use the ready-made workflow, [`comfyui/ltx-2.5-face-restore.json`](comfyui/ltx-2.5-face-restore.json): Lightricks'
+Use the workflow in [`comfyui/ltx-2.5-face-restore.json`](comfyui/ltx-2.5-face-restore.json). It is the Lightricks
 LTX-2.5 V2V IC-LoRA workflow with this LoRA and its settings already applied. Tested on an RTX 4090 24 GB and an
 A100 80 GB ([results](results/comfyui-check)).
 
 1. Install [ComfyUI](https://github.com/comfyanonymous/ComfyUI) and
    [ComfyUI-LTXVideo](https://github.com/Lightricks/ComfyUI-LTXVideo).
 2. Drag `ltx-2.5-face-restore.json` into ComfyUI.
-3. Download every model in its **Model Links** note into the folders it shows (accept the LTX-2.5 terms and this
-   LoRA's terms on Hugging Face first), including `ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors` into `ComfyUI/models/loras/`.
+3. Download every model in its **Model Links** note into the folders it shows (accept the terms for LTX-2.5 and for
+   this LoRA on Hugging Face first), including `ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors` into `ComfyUI/models/loras/`.
 4. Load your 512x512 face clip in **Load Video** and run. The result appears in **Save Video**.
 
-#### Or edit Lightricks' original workflow
+#### Or edit the original Lightricks workflow
 
 Open [`LTX-2.5_V2V_ICLoRA_Single_Stage_Distilled.json`](https://github.com/Lightricks/ComfyUI-LTXVideo/blob/master/example_workflows/2.5/LTX-2.5_V2V_ICLoRA_Single_Stage_Distilled.json)
-from ComfyUI-LTXVideo and change these settings (the ready-made file is exactly this):
+from ComfyUI-LTXVideo and change these settings (the file in this repo is exactly this):
 
 | Where | Setting | Change |
 | --- | --- | --- |
@@ -110,8 +110,8 @@ from ComfyUI-LTXVideo and change these settings (the ready-made file is exactly 
 
 - **Test either route:** [`scripts/run_comfyui_check.sh`](scripts/run_comfyui_check.sh) loads the workflow in the
   ComfyUI frontend on a fresh GPU machine, runs test clips and scores them.
-- **How the ready-made file is made:** [`scripts/make_comfyui_workflow.py`](scripts/make_comfyui_workflow.py) builds
-  it from Lightricks' file. It is under the LTX-2 Community License; see [`comfyui/`](comfyui).
+- **How the workflow file is made:** [`scripts/make_comfyui_workflow.py`](scripts/make_comfyui_workflow.py) builds
+  it from the Lightricks file. It is under the LTX-2 Community License. See [`comfyui/`](comfyui).
 
 ### Python
 
@@ -168,7 +168,7 @@ The input should look like the training clips: a square crop around one face, re
 
 | Setting | Value | Why |
 | --- | --- | --- |
-| Base model | LTX-2.5 22B **distilled**, bf16 | What the evaluation used; IC-LoRA pipelines are distilled-only |
+| Base model | LTX-2.5 22B **distilled**, bf16 | What the evaluation used. IC-LoRA pipelines only run on the distilled model |
 | Resolution | 512x512 face crop | The training resolution |
 | Frames | 49 (any 8k + 1 works) | The training length |
 | Steps | 8 (`DISTILLED_SIGMA_VALUES`), one stage | Distilled schedule |
@@ -188,10 +188,10 @@ Linux, Windows and macOS make no difference to the weights: anything that runs L
 
 ## Results
 
-Evaluated on 40 clips from the held-out test split (12 YouTube channels that never appear in training), each
+Evaluated on 40 clips from the test split (12 YouTube channels that never appear in training), each
 degraded once with seed 0. 512x512, 49 frames, distilled LTX-2.5, 8 steps, one A100 80 GB.
 
-![Results on 40 held-out test clips: ours has the lowest LPIPS (0.113), the highest identity (0.929) and the lowest flicker (2.78)](docs/images/results-chart.png)
+![Results on 40 unseen test clips: ours has the lowest LPIPS (0.113), the highest identity (0.929) and the lowest flicker (2.78)](docs/images/results-chart.png)
 
 | Method | Trained on | PSNR ↑ | SSIM ↑ | LPIPS ↓ | Identity ↑ | Flicker ↓ |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -205,17 +205,18 @@ degraded once with seed 0. 512x512, 49 frames, distilled LTX-2.5, 8 steps, one A
 - **Identity** is SFace cosine similarity to the clean face. Ours keeps it at or slightly above the input, while
   Restore lowers it, as its model card warns ("faces can read slightly beautified").
 - **PSNR** barely moves: a generative model invents plausible detail rather than the exact pixels, and PSNR
-  penalises that. Restore's drop comes mostly from shifting colour and contrast; it was trained to colourise
-  black and white archive film.
-- **Flicker** is the mean difference between frame-to-frame changes in the output and in the clean clip.
+  penalises that. Restore drops mostly because it shifts colour and contrast. It was trained to colourise black
+  and white archive film.
+- **Flicker** compares how much each frame changes from the one before, in the output and in the clean clip.
 
 > [!NOTE]
-> The test damage is synthetic and drawn from the same ranges as training, which favours this LoRA; Restore was
-> built for a different job. Per-clip scores, config and environment: [results/first-run](results/first-run).
+> The test damage is synthetic and drawn from the same ranges as training, which favours this LoRA. Restore was
+> built for a different job. Scores for every clip, the config and the environment are in
+> [results/first-run](results/first-run).
 
 ### ComfyUI gives the same results
 
-The first 10 test clips were restored again through Lightricks' ComfyUI workflow
+The first 10 test clips were restored again through the Lightricks ComfyUI workflow
 ([`scripts/run_comfyui_check.sh`](scripts/run_comfyui_check.sh), settings as in [ComfyUI](#comfyui)) and scored
 with the same code:
 
@@ -225,27 +226,27 @@ with the same code:
 | Ours, step 3000, Python route | 30.16 | 0.891 | 0.080 | 0.929 | 2.42 |
 | Ours, step 3000, ComfyUI | 30.17 | 0.902 | 0.068 | 0.930 | 2.43 |
 
-- **ComfyUI scored slightly better** on LPIPS for all 10 clips. The cause isn't isolated: the routes use different
-  noise, and ComfyUI used the clip's own 30 fps where the Python evaluation passed 25.
+- **ComfyUI scored slightly better** on LPIPS for all 10 clips. We have not pinned down why. The two routes use
+  different noise, and ComfyUI used the clip at its own 30 fps where the Python evaluation passed 25.
 - **Small sample:** these 10 clips come from 2 of the 12 test channels.
 - Details, timings and memory: [results/comfyui-check](results/comfyui-check).
 
 ### Compared with a model trained on VFHQ
 
-VFHQ is non-commercial, so it isn't in the training data. Instead, [KEEP](https://github.com/jnjaby/KEEP), a video
+VFHQ is for noncommercial use only, so it is not in the training data. Instead, [KEEP](https://github.com/jnjaby/KEEP), a video
 face restoration model trained on VFHQ, was run on the same 40 test clips (evaluation only: its weights and outputs
 are not redistributed).
 
 | Same 40 clips | KEEP (trained on VFHQ) | Ours |
 | --- | --- | --- |
 | LPIPS ↓ | 0.156 | **0.113** |
-| Identity ↑ | 0.837, below the input's 0.924 | **0.929** |
+| Identity ↑ | 0.837, below the input (0.924) | **0.929** |
 | Flicker ↓ | 3.70 | **2.78** |
 
 - **KEEP sharpens but changes faces.** It sometimes removes thin details such as rimless glasses.
-- **Not like-for-like.** KEEP is a 4x super-resolution model, and the test damage uses this repo's recipe, not
-  VFHQ's. KEEP is also far smaller: 45 s per clip on an RTX 4090, including loading its models for every clip.
-- **How it was run:** [`scripts/run_keep_baseline.sh`](scripts/run_keep_baseline.sh), in KEEP's mode for real
+- **Not a perfect match.** KEEP is a 4x super resolution model, and the test damage uses the recipe from this repo,
+  not the VFHQ one. KEEP is also far smaller: 45 s per clip on an RTX 4090, including loading its models for every clip.
+- **How it was run:** [`scripts/run_keep_baseline.sh`](scripts/run_keep_baseline.sh), in the KEEP mode for real
   footage (detect, align, restore, paste back, Real-ESRGAN background). Scores: [results/keep-vfhq](results/keep-vfhq).
 
 | The data | VFHQ | This dataset |
@@ -253,13 +254,13 @@ are not redistributed).
 | Clips | 16,827 | 1,923 |
 | Face crop size | 700 to 1,000 px | median 994 px |
 | Filters | scene cuts, face size, sharpness, one face | the same, plus licence, motion, realness, colour |
-| License | non-commercial | CC BY, so the weights can be released |
+| License | noncommercial only | CC BY, so the weights can be released |
 
 ![Test clips: degraded input, Lightricks Restore, ours (step 3000), original](docs/images/test-comparison.jpg)
 
-*Held-out test clips, middle frame. Columns: degraded input, Lightricks Restore, ours at step 3000, original.
-Ours keeps the original colour and recovers glasses, beard and eyes; under the heaviest damage (top row) it can get
-fine expression details such as the mouth shape wrong.*
+*Unseen test clips, middle frame. Columns: degraded input, Lightricks Restore, ours at step 3000, original.
+Ours keeps the original colour and brings back glasses, beard and eyes. Under the heaviest damage (top row) it can
+get small details of expression wrong, such as the shape of the mouth.*
 
 ![Validation clip at step 0 and step 2000](docs/images/validation-progress.jpg)
 
@@ -275,22 +276,22 @@ fine expression details such as the mouth shape wrong.*
 
 | | |
 | --- | --- |
-| Data | 1,800 training clips x 2 degraded copies; 62 validation, 61 test, split by channel |
+| Data | 1,800 training clips, 2 degraded copies of each. 62 validation and 61 test clips, split by channel |
 | LoRA | rank 128, alpha 128 |
-| Optimiser | AdamW, learning rate 1e-4 with cosine decay, batch 1 |
+| Optimiser | AdamW, learning rate 0.0001 with cosine decay, batch 1 |
 | Steps | 3,000, seed 42, clips of 512x512 x 49 frames |
 | GPU | 1x A100 SXM4 80 GB on vast.ai, about 3 s per step |
-| Time | 3.8 h preprocessing, training and validation; 2.8 h evaluation |
-| Cost | about $6 for this run; about $29 for the whole project, including data building, smoke tests, the KEEP baseline and the ComfyUI checks |
+| Time | 3.8 h for preprocessing, training and validation, then 2.8 h for evaluation |
+| Cost | about $6 for this run, and about $29 for the whole project, including data building, smoke tests, the KEEP baseline and the ComfyUI checks |
 
 ## FAQ and troubleshooting
 
 **It loads but nothing happens, or the output ignores my video.**
-It's an IC-LoRA: pass the degraded video as the **reference** (`video_conditioning` in Python, the IC-LoRA guide
-node in ComfyUI). Loaded like an ordinary LoRA in a text-to-video graph, it does nothing useful.
+It is an IC-LoRA, so pass the degraded video as the **reference** (`video_conditioning` in Python, the IC-LoRA guide
+node in ComfyUI). Loaded like a normal LoRA in a text to video graph, it does nothing useful.
 
 **ComfyUI: the output drifts toward a still image, or Load Image fails.**
-Use the [ready-made workflow](comfyui/ltx-2.5-face-restore.json), which avoids both. In Lightricks' original, turn
+Use the [workflow in this repo](comfyui/ltx-2.5-face-restore.json), which avoids both. In the original, turn
 off **use image input** (on **Input Parameters**), and give **Load Image** any image or swap it for **Empty Image**:
 it runs even when unused.
 
@@ -305,11 +306,11 @@ ComfyUI runs it on a 24 GB card but needs about 71 GB of system RAM. In Python, 
 Crop the face first (`ltx-face-restore curate` does this), restore it, and paste it back. Full frames are untested.
 
 **Will there be fp8, GGUF or LTX-2.3 versions?**
-Not yet; only the bf16 LTX-2.5 LoRA. Open an issue if you need one, or retrain with [the reproduce
+Not yet. Only the bf16 LTX-2.5 LoRA is out. Open an issue if you need one, or retrain with [the reproduce
 scripts](docs/reproduce.md).
 
 **Does it work on black and white footage, or on children?**
-Unknown: both were filtered out of training. For archive film, Lightricks' Restore LoRA is the better fit.
+Unknown: both were filtered out of training. For archive film, the Lightricks Restore LoRA is the better fit.
 
 **I am in the dataset and want to be removed.**
 Open an issue here or a discussion on the dataset page with the video ID. The clip is removed in the next version.
@@ -320,14 +321,14 @@ Open an issue here or a discussion on the dataset page with the video ID. The cl
 holds the clean clips, the degraded/clean training pairs, `CREDITS.md` for every source channel, and the build logs.
 
 Every training clip comes from a source whose license allows the trained weights to be released publicly under
-the LTX-2.x Community License, which permits commercial use. Non-commercial datasets such as VFHQ and CelebV-HQ
+the LTX-2.x Community License, which permits commercial use. Noncommercial datasets such as VFHQ and CelebV-HQ
 are not used, even for experiments.
 
 | Source | License | Status |
 | --- | --- | --- |
 | [TalkingHead-1KH](https://github.com/tcwang0509/TalkingHead-1KH) video list | Videos CC BY 3.0, list MIT | Used in the first run: 2,899 video IDs, about half still online at 1080p and CC BY |
-| CC BY YouTube videos from [PleIAs/YouTube-Commons](https://huggingface.co/datasets/PleIAs/YouTube-Commons) | CC BY | Script ready, 14k candidate IDs; paused to stay under YouTube's rate limits |
-| Self-recorded 4K clips | Owned, with a signed [release](docs/release-form.md) | Optional, for later versions |
+| CC BY YouTube videos from [PleIAs/YouTube-Commons](https://huggingface.co/datasets/PleIAs/YouTube-Commons) | CC BY | Script ready, 14k candidate IDs. Paused to stay under the YouTube rate limits |
+| Our own 4K recordings | Owned, with a signed [release](docs/release-form.md) | Optional, for later versions |
 | [Microsoft VCD2](https://github.com/microsoft/VCD) | CDLA-Permissive-2.0, consented participants | Optional, for later versions |
 
 Checked and not used:
@@ -335,7 +336,7 @@ Checked and not used:
 - [FineVideo](https://huggingface.co/datasets/HuggingFaceFV/finevideo): CC BY, but every sampled video is 360p,
   too small for 512 px faces.
 - THVD: hosts only a CSV and sells the videos.
-- TalkingCelebs, CelebV-HQ and VFHQ: non-commercial.
+- TalkingCelebs, CelebV-HQ and VFHQ: noncommercial only.
 
 `scripts/build_dataset.py` downloads a 3-minute section of each video and curates it in parallel, backing off when
 YouTube asks for a bot check. `scripts/finalize_dataset.py` then keeps a clip only if it passes every filter below,
@@ -346,17 +347,17 @@ each checked by eye on contact sheets of the pilot data:
 | License (yt-dlp metadata) | CC BY only | NonCommercial, ShareAlike, NoDerivs, standard YouTube license |
 | Face crop | at least 512 px | Anything that would need upscaling |
 | Face sharpness (Laplacian variance at 256 px) | at least 60 | Soft, out of focus or heavily compressed faces |
-| Non-rigid motion (residual after a similarity warp) | at least 5 | Slideshows and pans over still photos |
-| Zero-shot CLIP "a photo of a real person" | at least 0.5 | Cartoons, anime, game footage, posters, apparent young children |
+| Real motion (what is left after a similarity warp) | at least 5 | Slideshows and pans over still photos |
+| CLIP score for "a photo of a real person" | at least 0.5 | Cartoons, anime, game footage, posters, apparent young children |
 | Colourfulness (Hasler and Suesstrunk) | at least 5 | Black and white footage |
 | Clips per channel | at most 15 | One channel dominating the data |
 
 - **Splits by channel:** no person in the test or validation splits appears in training.
-- **Size:** 1,923 clips against VFHQ's 16,827. IC-LoRAs need far less data than training from scratch: Lightricks'
-  Restore IC-LoRA used 151 pairs.
+- **Size:** 1,923 clips, against 16,827 in VFHQ. IC-LoRAs need far less data than training from scratch. The
+  Lightricks Restore IC-LoRA used 151 pairs.
 
 > [!WARNING]
-> Downloading from YouTube is against YouTube's terms of service, even for CC BY videos, and licenses on YouTube
+> Downloading from YouTube is against the YouTube terms of service, even for CC BY videos, and licenses on YouTube
 > are set by uploaders. Keep each `.info.json`: it records the license at download time.
 
 ## Train your own
@@ -369,7 +370,7 @@ cd ltx-face-restore
 uv sync
 ```
 
-IC-LoRA (in-context LoRA) learns a video-to-video mapping from pairs: a **reference** clip the model conditions on,
+IC-LoRA (in context LoRA) learns to turn one video into another from pairs: a **reference** clip the model conditions on,
 and the **target** clip it should produce. Here the reference is a degraded face clip and the target is the clean
 original.
 
@@ -418,7 +419,7 @@ The sharpness score is the Laplacian variance of the face at 256 px. Calibrate i
 For your own recordings, which have no `.info.json`, pass the license for the whole folder:
 `--license "own recording, signed release"`.
 
-**3. Check the degradation on one clip.** This writes a side-by-side video, clean on the left and degraded on the
+**3. Check the degradation on one clip.** This writes a side by side video, clean on the left and degraded on the
 right:
 
 ```bash
@@ -440,13 +441,13 @@ data/pairs/
 ```
 
 `make-pairs` also accepts folders of frames, and options for `--size` (divisible by 32), `--num-frames` (8k + 1),
-`--caption`, and `--captions captions.json` for per-clip captions.
+`--caption`, and `--captions captions.json` for a caption on each clip.
 
 **5. Make validation clips.** Hold out a few source videos, run `curate` and `make-pairs` on them into `data/val`,
 and copy two reference clips to `data/val/reference/val_0.mp4` and `val_1.mp4`, the paths the config expects.
 
 **6. Train.** Set the model paths in [`configs/face_restore_ic_lora.yaml`](configs/face_restore_ic_lora.yaml),
-then run Lightricks' trainer from a checkout of `Lightricks/LTX-2/packages/ltx-trainer`:
+then run the Lightricks trainer from a checkout of `Lightricks/LTX-2/packages/ltx-trainer`:
 
 ```bash
 uv run python scripts/preprocess.py /path/to/ltx-face-restore/configs/face_restore_ic_lora.yaml
@@ -481,18 +482,18 @@ outputs, and those logs are uploaded with the dataset and the model.
 
 - **Already on Hugging Face** (private for now): the clips, `manifest.jsonl` (video IDs, frame ranges, crop boxes),
   `CREDITS.md` and build logs, so anyone can also rebuild the clips themselves.
-- **CC BY** allows sharing the processed clips with credit; removal requests go through an issue.
-- **Self-recorded clips** are shared only when the person ticked the dataset box on their release form.
+- **CC BY** allows sharing the processed clips with credit. Removal requests go through an issue.
+- **Our own recordings** are shared only when the person ticked the dataset box on their release form.
 
 ## Roadmap
 
 - [x] Temporally consistent degradation pipeline and pair builder
-- [x] License-checked face curation, dataset build, quality filters and channel-level splits
-- [x] First training run, evaluation against Lightricks Restore and a VFHQ-trained model
+- [x] Face curation with license checks, dataset build, quality filters and splits by channel
+- [x] First training run, compared with Lightricks Restore and a model trained on VFHQ
 - [x] Weights, logs and dataset on Hugging Face (private repos for now)
-- [x] Test the LoRA in Lightricks' ComfyUI workflow (A100 and RTX 4090)
-- [x] Ready-made ComfyUI workflow with these settings applied
-- [ ] Evaluation on real (not synthetic) low-quality footage, and on more test channels
+- [x] Test the LoRA in the Lightricks ComfyUI workflow (A100 and RTX 4090)
+- [x] A ComfyUI workflow with these settings already applied
+- [ ] Evaluation on real (not synthetic) low quality footage, and on more test channels
 - [ ] Public release
 
 ## Development
@@ -510,7 +511,7 @@ on every pull request. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 This model restores the face that is already in a video. It is not trained to change who someone is. Do not use
 it to make footage of real people look more authentic than it is, for example to pass off generated or
-manipulated video as genuine, or to identify people. The LTX-2.x Community License's use restrictions apply.
+manipulated video as genuine, or to identify people. The use restrictions in the LTX-2.x Community License apply.
 
 ## License
 
@@ -518,12 +519,12 @@ manipulated video as genuine, or to identify people. The LTX-2.x Community Licen
 - LoRA weights: a derivative of LTX-2.5, distributed under the
   [LTX-2.x Community License](https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x), a copy of which ships with
   the weights. Its use restrictions (Section 4 and Attachment A) apply in full, and entities with annual revenue of
-  $10M or more need a paid license from Lightricks for any use other than a Non-Commercial Purpose.
-  Section 3.5 forbids passing a derivative to such an entity without that license, so the Hugging Face download
-  asks you to confirm this first (instant, automatic approval, like Lightricks' own repos).
-- ComfyUI workflow: a modified copy of Lightricks' workflow, under the LTX-2 Community License
+  $10M or more need a paid license from Lightricks, unless they use it for noncommercial purposes as the license
+  defines them. Section 3.5 forbids passing a derivative to such an entity without that license, so the Hugging Face
+  download asks you to confirm this first. Approval is instant and automatic, as on the Lightricks repos.
+- ComfyUI workflow: a modified copy of the Lightricks workflow, under the LTX-2 Community License
   ([`comfyui/LICENSE-LTX-2`](comfyui/LICENSE-LTX-2)).
-- Dataset: clips from CC BY videos, credited in `CREDITS.md`; the processed clips are shared under CC BY with the
+- Dataset: clips from CC BY videos, credited in `CREDITS.md`. The processed clips are shared under CC BY with the
   same credits.
 
 ## Acknowledgements
@@ -531,9 +532,9 @@ manipulated video as genuine, or to identify people. The LTX-2.x Community Licen
 - [LTX-2](https://github.com/Lightricks/LTX-2) and its `ltx-trainer`, by Lightricks.
 - [YuNet](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet) for face detection.
 - Curation filters follow VFHQ (Xie et al., CVPR Workshops 2022). Source lists come from TalkingHead-1KH (Wang et
-  al., CVPR 2021) and YouTube-Commons. Every source video is credited in the dataset's `CREDITS.md`.
-- [KEEP](https://github.com/jnjaby/KEEP) (Feng et al., ECCV 2024), run for evaluation only under its S-Lab License;
-  its weights and outputs are not redistributed. The README layout follows KEEP's.
+  al., CVPR 2021) and YouTube-Commons. Every source video is credited in `CREDITS.md` in the dataset.
+- [KEEP](https://github.com/jnjaby/KEEP) (Feng et al., ECCV 2024), run for evaluation only under its S-Lab License.
+  Its weights and outputs are not redistributed. This README follows the layout of the KEEP README.
 
 ## Citation
 

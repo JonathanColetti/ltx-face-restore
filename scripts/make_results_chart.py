@@ -1,6 +1,6 @@
 """Draw docs/images/results-chart.png from the saved evaluation scores.
 
-    uvx --with matplotlib python scripts/make_results_chart.py
+uvx --with matplotlib python scripts/make_results_chart.py
 """
 
 import json
@@ -45,8 +45,16 @@ def main() -> None:
         ax.set_xlim(lo - pad, hi + pad * 2.2)
         for y, (v, name) in enumerate(zip(values, names, strict=True)):
             weight = "bold" if name == "Ours" else "normal"
-            ax.annotate(fmt.format(v), (v, y), xytext=(9, 0), textcoords="offset points", va="center",
-                        color=TEXT, fontweight=weight, fontsize=10)
+            ax.annotate(
+                fmt.format(v),
+                (v, y),
+                xytext=(9, 0),
+                textcoords="offset points",
+                va="center",
+                color=TEXT,
+                fontweight=weight,
+                fontsize=10,
+            )
         ax.set_title(title, loc="left", color=TEXT, fontsize=11.5, fontweight="bold", pad=10)
         ax.grid(axis="x", color=GRID, linewidth=1)
         ax.set_axisbelow(True)
@@ -58,11 +66,16 @@ def main() -> None:
     for label in axes[0].get_yticklabels():
         if label.get_text() == "Ours":
             label.set_fontweight("bold")
-    fig.text(0.01, 0.01, "40 held-out test clips, 512x512, 49 frames. Identity: SFace cosine similarity to the "
-             "clean face. Scores: results/first-run, results/keep-vfhq.", color=MUTED, fontsize=8.5)
+    fig.text(
+        0.01,
+        0.01,
+        "40 held-out test clips, 512x512, 49 frames. Identity: SFace cosine similarity to the "
+        "clean face. Scores: results/first-run, results/keep-vfhq.",
+        color=MUTED,
+        fontsize=8.5,
+    )
     fig.tight_layout(rect=(0, 0.06, 1, 1), w_pad=2.5)
     fig.savefig(OUT, dpi=150, facecolor="white")
-    print(OUT)
 
 
 if __name__ == "__main__":
