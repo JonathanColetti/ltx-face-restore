@@ -78,12 +78,10 @@ def demo(run: Path, out: Path, font: ImageFont.ImageFont) -> None:
             row = np.hstack(tiles)
             add_header(row, ["Before", "After"] * len(clips), font, 24).save(f"{tmp}/{i:03d}.png")
         palette = "split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=sierra2_4a"
-        subprocess.run(
-            ["ffmpeg", "-loglevel", "error", "-y", "-framerate", "10", "-i", f"{tmp}/%03d.png"]
-            + ["-filter_complex", palette, str(out / "demo.gif")],
-            check=True,
-        )
-    print("demo.gif", n, "frames")
+        pattern = f"{tmp}/%03d.png"
+        command = ["ffmpeg", "-loglevel", "error", "-y", "-framerate", "10", "-i", pattern, "-filter_complex", palette]
+        subprocess.run([*command, str(out / "demo.gif")], check=True)
+    print("demo.gif", n, "frames")  # noqa: T201
 
 
 def middle(path: Path) -> np.ndarray:
@@ -100,7 +98,7 @@ def comparison(run: Path, out: Path, font: ImageFont.ImageFont) -> None:
         rows.append(np.hstack([cv2.resize(t[64:448, 64:448], (300, 300)) for t in tiles]))
     labels = ["Degraded input", "Lightricks Restore", "Ours", "Original"]
     add_header(np.vstack(rows), labels, font, 36).save(out / "test-comparison.jpg", quality=90)
-    print("test-comparison.jpg", len(rows), "rows")
+    print("test-comparison.jpg", len(rows), "rows")  # noqa: T201
 
 
 def validation(run: Path, pairs: Path, out: Path, font: ImageFont.ImageFont, step: int) -> None:
@@ -114,12 +112,12 @@ def validation(run: Path, pairs: Path, out: Path, font: ImageFont.ImageFont, ste
         rows.append(np.hstack([cv2.resize(t, (SIZE, SIZE))[96:416, 96:416] for t in tiles]))
     labels = ["Degraded input", "Step 0 (before training)", f"Step {step}", "Original"]
     add_header(np.vstack(rows), labels, font, 38).save(out / "validation-progress.jpg", quality=90)
-    print("validation-progress.jpg at step", step)
+    print("validation-progress.jpg at step", step)  # noqa: T201
 
 
 def last_step(run: Path) -> int:
-    steps = [int(m.group(1)) for p in (run / "samples").glob("step_*_1.mp4") if (m := re.search(r"step_(\d+)_", p.name))]
-    return max(steps)
+    names = [p.name for p in (run / "samples").glob("step_*_1.mp4")]
+    return max(int(m.group(1)) for name in names if (m := re.search(r"step_(\d+)_", name)))
 
 
 def main() -> None:
