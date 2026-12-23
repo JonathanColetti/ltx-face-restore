@@ -1,4 +1,4 @@
-"""Command line interface: `ltx-face-restore curate`, `make-pairs` and `preview`."""
+"""Command line interface: `ltx-face-restore restore`, `curate`, `make-pairs` and `preview`."""
 
 import argparse
 import json
@@ -14,6 +14,7 @@ from ltx_face_restore.degrade import degrade_frame, sample_params
 from ltx_face_restore.faces import YuNetDetector, ensure_yunet_model
 from ltx_face_restore.frames import to_square
 from ltx_face_restore.pairs import DEFAULT_CAPTION, PairsConfig, make_pairs
+from ltx_face_restore.restore import RestoreConfig, restore_video
 from ltx_face_restore.video import iter_frames, video_fps, write_video
 
 logger = logging.getLogger("ltx_face_restore")
@@ -27,8 +28,24 @@ def _add_shape_args(parser: argparse.ArgumentParser) -> None:
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="ltx-face-restore", description="Data tools for the LTX face restore IC-LoRA")
+    parser = argparse.ArgumentParser(
+        prog="ltx-face-restore",
+        description="Restore faces in video, and the data tools for the LTX face restore IC-LoRA",
+    )
     commands = parser.add_subparsers(dest="command", required=True)
+
+    res = commands.add_parser("restore", help="restore the face in a whole video with the LoRA")
+    res.add_argument("input", type=Path, help="any video with a face in it")
+    res.add_argument("output", type=Path, help="output .mp4, with the input audio")
+    res.add_argument("--models", type=Path, help="folder with the LTX-2.5 files, laid out as in Lightricks/LTX-2.5")
+    res.add_argument("--lora", type=Path, help="ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors")
+    res.add_argument("--show-crops", action="store_true", help="draw the face crops instead of restoring (no GPU)")
+    res.add_argument("--seed", type=int, default=0)
+    res.add_argument("--overlap", type=int, default=8, help="frames shared by consecutive 49-frame windows")
+    res.add_argument("--crop-scale", type=float, default=2.0, help="crop side as a multiple of the face size")
+    res.add_argument("--offload", default="cpu", help="LTX offload mode; cpu is what was tested")
+    res.add_argument("--caption", default=DEFAULT_CAPTION, help="prompt; the training caption by default")
+    res.add_argument("--detector-model", type=Path, help="YuNet .onnx; downloaded to the cache when omitted")
 
     cur = commands.add_parser("curate", help="cut clean, license-checked face clips from source videos")
     cur.add_argument("sources_dir", type=Path, help="videos with yt-dlp .info.json sidecars")
@@ -54,6 +71,24 @@ def _build_parser() -> argparse.ArgumentParser:
     preview.add_argument("output", type=Path, help="output .mp4")
     _add_shape_args(preview)
     return parser
+
+
+def _restore(args: argparse.Namespace) -> None:
+    if not args.show_crops and (args.models is None or args.lora is None):
+        raise SystemExit("restore needs --models and --lora (or --show-crops to preview the crops)")
+    config = RestoreConfig(overlap=args.overlap, crop_scale=args.crop_scale)
+    detector = YuNetDetector(ensure_yunet_model(args.detector_model))
+    restorer = None
+    if not args.show_crops:
+        from ltx_face_restore.ltx import LTXRestorer, LTXSettings  # noqa: PLC0415 - needs the LTX-2 packages
+
+        settings = LTXSettings(
+            caption=args.caption, seed=args.seed, fps=video_fps(args.input) or 25.0, offload=args.offload
+        )
+        restorer = LTXRestorer(args.models, args.lora, settings)
+    shots = restore_video(args.input, args.output, detector, restorer, config)
+    restored = sum(s.end - s.start for s in shots if s.crops is not None)
+    logger.info("wrote %s: %d of %d frames have a restored face", args.output, restored, shots[-1].end)
 
 
 def _curate(args: argparse.Namespace) -> None:
@@ -98,7 +133,7 @@ def _preview(args: argparse.Namespace) -> None:
 def main(argv: Sequence[str] | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     args = _build_parser().parse_args(argv)
-    commands = {"curate": _curate, "make-pairs": _make_pairs, "preview": _preview}
+    commands = {"restore": _restore, "curate": _curate, "make-pairs": _make_pairs, "preview": _preview}
     commands[args.command](args)
 
 

@@ -63,7 +63,7 @@ warn_unreachable = true
 
 # Heavy dependencies of scripts/evaluate.py, score_realness.py, comfyui_check.py and make_results_chart.py, installed only where those run.
 [[tool.mypy.overrides]]
-module = ["lpips", "skimage.*", "torch", "ltx_core.*", "ltx_pipelines.*", "open_clip", "PIL.*", "playwright.*", "matplotlib.*"]
+module = ["lpips", "skimage.*", "torch", "ltx_core.*", "ltx_pipelines.*", "open_clip", "PIL.*", "playwright.*", "matplotlib.*", "pyarrow.*"]
 ignore_missing_imports = true
 
 # Lint rules follow Lightricks/LTX-2, the upstream trainer this repo targets.
