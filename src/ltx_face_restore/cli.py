@@ -33,6 +33,26 @@ def _scale(value: str) -> float | None:
     return scale
 
 
+def _positive_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected a whole number, got {value!r}") from None
+    if number < 1:
+        raise argparse.ArgumentTypeError(f"must be at least 1, got {value}")
+    return number
+
+
+def _ratio(value: str) -> float:
+    try:
+        number = float(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected a number from 0 to 1, got {value!r}") from None
+    if not 0 <= number <= 1:
+        raise argparse.ArgumentTypeError(f"must be from 0 to 1, got {value}")
+    return number
+
+
 def _add_shape_args(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--size", type=int, default=512, help="square output size, divisible by 32")
     parser.add_argument("--num-frames", type=int, default=49, help="frames per clip, 8k + 1")
@@ -62,7 +82,18 @@ def _build_parser() -> argparse.ArgumentParser:
         default=1.0,
         help="enlarge the output, e.g. 2; auto brings the face up to the 512 px the model works at (at most 4x)",
     )
+    res.add_argument("--max-faces", type=_positive_int, default=4, help="most faces restored per shot, largest first")
+    res.add_argument(
+        "--min-face-ratio",
+        type=_ratio,
+        default=0.4,
+        help="skip faces whose crop is smaller than this share of the largest face's (0 to 1)",
+    )
     res.add_argument("--offload", default="cpu", help="LTX offload mode; cpu is what was tested")
+    res.add_argument(
+        "--quantization",
+        help="LTX quantization for smaller GPUs, e.g. fp8-cast (the bf16 files are cast while loading)",
+    )
     res.add_argument("--caption", default=DEFAULT_CAPTION, help="prompt; the training caption by default")
     res.add_argument("--detector-model", type=Path, help="YuNet .onnx; downloaded to the cache when omitted")
 
@@ -95,19 +126,33 @@ def _build_parser() -> argparse.ArgumentParser:
 def _restore(args: argparse.Namespace) -> None:
     if not args.show_crops and (args.models is None or args.lora is None):
         raise SystemExit("restore needs --models and --lora (or --show-crops to preview the crops)")
-    config = RestoreConfig(overlap=args.overlap, crop_scale=args.crop_scale, scale=args.scale)
+    config = RestoreConfig(
+        overlap=args.overlap,
+        crop_scale=args.crop_scale,
+        scale=args.scale,
+        max_faces=args.max_faces,
+        min_face_ratio=args.min_face_ratio,
+    )
     detector = YuNetDetector(ensure_yunet_model(args.detector_model))
     restorer = None
     if not args.show_crops:
         from ltx_face_restore.ltx import LTXRestorer, LTXSettings  # noqa: PLC0415 - needs the LTX-2 packages
 
         settings = LTXSettings(
-            caption=args.caption, seed=args.seed, fps=video_fps(args.input) or 25.0, offload=args.offload
+            caption=args.caption,
+            seed=args.seed,
+            fps=video_fps(args.input) or 25.0,
+            offload=args.offload,
+            quantization=args.quantization,
         )
         restorer = LTXRestorer(args.models, args.lora, settings)
     shots = restore_video(args.input, args.output, detector, restorer, config)
-    restored = sum(s.end - s.start for s in shots if s.crops is not None)
-    logger.info("wrote %s: %d of %d frames have a restored face", args.output, restored, shots[-1].end)
+    restored = sum(s.end - s.start for s in shots if s.faces)
+    faces = max((len(s.faces) for s in shots), default=0)
+    total = shots[-1].end
+    logger.info(
+        "wrote %s: %d of %d frames have a restored face, up to %d per shot", args.output, restored, total, faces
+    )
 
 
 def _curate(args: argparse.Namespace) -> None:

@@ -125,3 +125,35 @@ def test_notices() -> None:
     assert "Changed by ltx-face-restore" in notice["widgets_values"][0]
     assert "Attachment A" in notice["widgets_values"][0]
     assert (WORKFLOW.parent / "LICENSE-LTX-2").read_text().lstrip().startswith("LTX-2 Community License Agreement")
+
+
+@pytest.mark.parametrize("name", ["int8", "gguf"])
+def test_low_memory_workflows_change_only_the_two_big_models(make: ModuleType, name: str) -> None:
+    variant = make.VARIANTS[name]
+    shipped = json.loads(variant.output.read_text())
+    expected = json.loads(WORKFLOW.read_text())
+    make.use_variant(expected, variant)
+    expected["id"] = shipped["id"]
+    expected["nodes"][-1]["widgets_values"] = shipped["nodes"][-1]["widgets_values"]  # the notice names the variant
+    assert expected == shipped
+    notice = shipped["nodes"][-1]["widgets_values"][0]
+    assert variant.transformer in notice
+    assert variant.text_encoder in notice
+
+
+def test_gguf_workflow_loads_the_transformer_with_comfyui_gguf(make: ModuleType) -> None:
+    graph = json.loads(make.VARIANTS["gguf"].output.read_text())
+    loader = inner(graph, "Load Models", 5602)
+    assert loader["type"] == "UnetLoaderGGUF"
+    assert loader["widgets_values"] == ["ltx-2.5-22b-distilled-Q4_K_M.gguf"]
+    assert [i["name"] for i in loader["inputs"]] == ["unet_name"]
+    assert "ComfyUI-GGUF" in find(graph["nodes"], 5526)["widgets_values"][0]
+    for api_id in (5504, 5505):  # they would reject the .gguf name; muted, the switches skip them
+        assert inner(graph, "Input Parameters", api_id)["mode"] == 2
+
+
+def test_int8_workflow_uses_only_core_loaders(make: ModuleType) -> None:
+    graph = json.loads(make.VARIANTS["int8"].output.read_text())
+    assert inner(graph, "Load Models", 5602)["type"] == "UNETLoader"
+    assert inner(graph, "Load Models", 5602)["widgets_values"][0].endswith("comfy-int8-convrot.safetensors")
+    assert inner(graph, "Load Models", 5605)["widgets_values"][0].endswith("comfy-int8-convrot.safetensors")

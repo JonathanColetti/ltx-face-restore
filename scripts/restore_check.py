@@ -3,9 +3,10 @@
 build     place held-out test clips in 1280x720 frames, each played forwards then backwards so a shot spans
           three 49-frame windows, with a cut between shots. Writes degraded.mp4, clean.mp4, meta.json and a
           pairs subset for evaluate.py. With --shrink 2 the degraded video is written at half size, for --scale.
+          With --per-shot 2 each shot shows two clips side by side, two faces to restore at once.
 extract   cut the first 49 frames of each placed clip back out of a restored video, for evaluate.py --outputs.
 enlarge   resize a video by a factor with Lanczos, the way `restore --scale` enlarges the frame.
-finevideo pick the first talking-face video in a FineVideo shard and trim it.
+finevideo pick the first talking-face video in a FineVideo shard and trim it (--faces 2: two faces on screen).
 stack     put two videos side by side.
 """
 
@@ -24,6 +25,17 @@ from ltx_face_restore.video import iter_frames, video_fps, write_video
 
 WIDTH, HEIGHT, SIZE, FRAMES = 1280, 720, 512, 49
 X0, Y0 = (WIDTH - SIZE) // 2, (HEIGHT - SIZE) // 2
+GAP = 64  # between two clips shown side by side
+
+
+def positions(count: int) -> list[tuple[int, int]]:
+    """Top left corners of `count` clips (1 or 2) placed side by side in the middle of the frame."""
+    if count == 1:
+        return [(X0, Y0)]
+    if count == 2:
+        left = (WIDTH - 2 * SIZE - GAP) // 2
+        return [(left, Y0), (left + SIZE + GAP, Y0)]
+    raise ValueError(f"place 1 or 2 clips per shot, not {count}")
 
 
 def backdrop(frame: Frame) -> Frame:
@@ -32,12 +44,14 @@ def backdrop(frame: Frame) -> Frame:
     return np.asarray(cv2.GaussianBlur(big, (0, 0), 25) * 0.6, dtype=np.uint8)
 
 
-def place(clip: list[Frame]) -> list[Frame]:
-    frames = clip + clip[-2::-1]  # forwards then backwards: 97 frames from 49
+def place(clips: list[list[Frame]]) -> list[Frame]:
+    """One shot: the clips side by side over a backdrop of the first, played forwards then backwards (97 frames)."""
+    played = [clip + clip[-2::-1] for clip in clips]
     out = []
-    for frame in frames:
-        canvas = backdrop(frame)
-        canvas[Y0 : Y0 + SIZE, X0 : X0 + SIZE] = frame
+    for frames in zip(*played, strict=True):
+        canvas = backdrop(frames[0])
+        for frame, (x, y) in zip(frames, positions(len(frames)), strict=True):
+            canvas[y : y + SIZE, x : x + SIZE] = frame
         out.append(canvas)
     return out
 
@@ -57,11 +71,13 @@ def build(args: argparse.Namespace) -> None:
     degraded: list[Frame] = []
     clean: list[Frame] = []
     meta = []
-    for pair in picked:
+    for first in range(0, len(picked) - args.per_shot + 1, args.per_shot):
+        shot = picked[first : first + args.per_shot]
         start = len(degraded)
-        degraded += place(list(iter_frames(args.pairs / pair["reference_video"]))[:FRAMES])
-        clean += place(list(iter_frames(args.pairs / pair["video"]))[:FRAMES])
-        meta.append({"clip": pair["video"], "start": start, "end": len(degraded), "x": X0, "y": Y0, "size": SIZE})
+        degraded += place([list(iter_frames(args.pairs / p["reference_video"]))[:FRAMES] for p in shot])
+        clean += place([list(iter_frames(args.pairs / p["video"]))[:FRAMES] for p in shot])
+        for pair, (x, y) in zip(shot, positions(len(shot)), strict=True):
+            meta.append({"clip": pair["video"], "start": start, "end": len(degraded), "x": x, "y": y, "size": SIZE})
     if args.shrink != 1:
         small = (int(WIDTH / args.shrink) // 2 * 2, int(HEIGHT / args.shrink) // 2 * 2)
         degraded = [np.asarray(cv2.resize(f, small, interpolation=cv2.INTER_AREA), dtype=np.uint8) for f in degraded]
@@ -75,7 +91,8 @@ def build(args: argparse.Namespace) -> None:
         if not link.exists():
             link.symlink_to((args.pairs / folder).resolve())
     (subset / "dataset.jsonl").write_text("".join(json.dumps(p) + "\n" for p in picked))
-    print(f"{len(picked)} shots, {len(degraded)} frames, cuts expected at {[m['start'] for m in meta[1:]]}")  # noqa: T201
+    cuts = sorted({m["start"] for m in meta} - {0})
+    print(f"{len(meta)} clips, {len(degraded)} frames, cuts expected at {cuts}")  # noqa: T201
 
 
 def extract(args: argparse.Namespace) -> None:
@@ -120,8 +137,8 @@ def finevideo(args: argparse.Namespace) -> None:
                 frames.append(frame)
             samples = frames[:: max(1, int(fps / 2))]
             faces = [detector.detect(f) for f in samples]
-            single = [len(f) == 1 and f[0].side >= args.min_face for f in faces]
-            if not frames or sum(single) < 0.9 * len(samples):
+            wanted = [sum(box.side >= args.min_face for box in f) == args.faces for f in faces]
+            if not frames or sum(wanted) < 0.9 * len(samples):
                 continue
             write_video(args.out / "input.mp4", frames, fps, crf=4)
             metadata = {k: v for k, v in row.items() if k not in binary}
@@ -146,6 +163,7 @@ def main() -> None:
     b.add_argument("--fps", type=float, default=25.0)
     b.add_argument("--shrink", type=float, default=1.0, help="write degraded.mp4 this many times smaller")
     b.add_argument("--exclude", nargs="*", default=[], help="source video ids to leave out")
+    b.add_argument("--per-shot", type=int, choices=[1, 2], default=1, help="clips shown side by side in each shot")
     e = commands.add_parser("extract")
     e.add_argument("--video", type=Path, required=True)
     e.add_argument("--meta", type=Path, required=True)
@@ -160,6 +178,7 @@ def main() -> None:
     f.add_argument("--out", type=Path, required=True)
     f.add_argument("--seconds", type=float, default=8.0)
     f.add_argument("--min-face", type=float, default=60.0, help="smallest face side in pixels")
+    f.add_argument("--faces", type=int, default=1, help="faces of at least --min-face on screen")
     s = commands.add_parser("stack")
     s.add_argument("left", type=Path)
     s.add_argument("right", type=Path)

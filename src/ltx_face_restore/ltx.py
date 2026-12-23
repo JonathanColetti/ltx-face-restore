@@ -39,6 +39,7 @@ class LTXSettings:
     fps: float = 25.0
     offload: str = "cpu"
     size: int = 512
+    quantization: str | None = None  # an ltx-pipelines --quantization value, e.g. fp8-cast
 
 
 class LTXRestorer:
@@ -57,6 +58,7 @@ class LTXRestorer:
             from ltx_pipelines.ic_lora import ICLoraPipeline, ICLoraStageConfig  # noqa: PLC0415
             from ltx_pipelines.utils.constants import DISTILLED_SIGMA_VALUES  # noqa: PLC0415
             from ltx_pipelines.utils.model_paths import ModelPaths  # noqa: PLC0415
+            from ltx_pipelines.utils.quantization_factory import QuantizationKind  # noqa: PLC0415
             from ltx_pipelines.utils.types import OffloadMode  # noqa: PLC0415
         except ImportError as error:
             raise ImportError(
@@ -76,6 +78,11 @@ class LTXRestorer:
             loras=[LoraPathStrengthAndSDOps(str(lora), 1.0, LTXV_LORA_COMFY_RENAMING_MAP)],
             stages=[ICLoraStageConfig(resolution_divisor=1, apply_ic_lora=True, sigmas=tuple(DISTILLED_SIGMA_VALUES))],
             offload_mode=OffloadMode(self.settings.offload),
+            quantization=(
+                QuantizationKind(self.settings.quantization).to_policy(checkpoint_path=str(models / TRANSFORMER))
+                if self.settings.quantization
+                else None
+            ),
         )
 
     def __call__(self, frames: list[Frame]) -> list[Frame]:

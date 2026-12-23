@@ -9,8 +9,11 @@
 #    at its own size and with --scale auto.
 # 3. Upscale, scored: the placed clips shrunk to 640x360, then restored with --scale 2, restored at 360p and
 #    enlarged, or only enlarged. Each is scored against the clean clips at full size.
+# 4. Two faces, scored: two test clips side by side in each shot, restored with every face (the default) and with
+#    --max-faces 1. Then the first FineVideo video with two faces on screen, restored with every face.
 #
-# SCORED=0, REAL=0 or UPSCALE=0 skips a part.
+# SCORED=0, REAL=0, UPSCALE=0 or MULTI=0 skips a part. RESTORE_FLAGS is passed to every restore, for example
+# "--quantization fp8-cast" on a GPU with less memory.
 #
 #   DATASET_REPO=user/ltx-face-restore-pairs LORA_REPO=user/ltx-face-restore-ic-lora scripts/run_restore_check.sh
 #
@@ -24,7 +27,8 @@ DATASET_REPO=${DATASET_REPO:?set DATASET_REPO} LORA_REPO=${LORA_REPO:?set LORA_R
 OUTPUT_REPO=${OUTPUT_REPO:-} UPLOAD_PATH=${UPLOAD_PATH:-restore-check}
 LTX_COMMIT=${LTX_COMMIT:-c3a7efb18256cba2d76cc32f5b47811d7c9ad642}
 CLIPS=${CLIPS:-4} REAL_SECONDS=${REAL_SECONDS:-8}
-SCORED=${SCORED:-1} REAL=${REAL:-1} UPSCALE=${UPSCALE:-1}
+SCORED=${SCORED:-1} REAL=${REAL:-1} UPSCALE=${UPSCALE:-1} MULTI=${MULTI:-1}
+read -r -a FLAGS <<< "${RESTORE_FLAGS:-}"
 # Left out of the published test videos: a compilation of debate footage the uploader links to elsewhere, so their
 # CC BY label may not be theirs to give.
 EXCLUDE=${EXCLUDE:-GKCxRcuLm8o}
@@ -32,7 +36,7 @@ FINEVIDEO_SHARD=${FINEVIDEO_SHARD:-data/train-00000-of-01357.parquet}
 LORA=ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors
 WORK=${WORK:-/workspace/restore-check}
 REPO_DIR=$(cd "$(dirname "$0")/.." && pwd)
-LTX=$WORK/LTX-2 MODELS=$WORK/models DATA=$WORK/data LOGS=$WORK/logs RESULTS=$WORK/results
+LTX=$WORK/LTX-2 MODELS=${MODELS:-$WORK/models} DATA=$WORK/data LOGS=$WORK/logs RESULTS=$WORK/results
 mkdir -p "$WORK" "$MODELS" "$DATA" "$LOGS" "$RESULTS"
 exec > >(tee -a "$LOGS/run_restore_check.log") 2>&1
 step() { echo "=== $(date -u +%FT%TZ) $*"; }
@@ -63,6 +67,8 @@ PY=$LTX/.venv/bin/python CLI=$LTX/.venv/bin/ltx-face-restore
   echo "ltx-2 $(git -C "$LTX" rev-parse HEAD)"
   echo "ltx-face-restore $(git -C "$REPO_DIR" rev-parse HEAD 2> /dev/null || echo unknown)"
   nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader
+  echo "restore flags: ${RESTORE_FLAGS:-none}"
+  echo "container memory limit: $(cat /sys/fs/cgroup/memory.max 2> /dev/null || echo unknown)"
 } | tee "$LOGS/env.txt"
 (cd "$LTX" && uv pip freeze) > "$LOGS/pip-freeze.txt"
 
@@ -78,12 +84,13 @@ hf download HuggingFaceFV/finevideo "$FINEVIDEO_SHARD" --repo-type dataset --loc
 
 nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits -l 5 > "$LOGS/gpu-memory.csv" &
 MONITOR_PID=$!
-timed() {
+command -v /usr/bin/time > /dev/null || { apt-get update -qq && apt-get install -y -qq time > /dev/null; }
+timed() { # also records the command's peak resident memory (GNU time %M, in KiB)
   local name=$1
   shift
   local start=$SECONDS
-  "$@"
-  echo "$name $((SECONDS - start)) s" | tee -a "$RESULTS/timings.txt"
+  /usr/bin/time -f "%M" -o "$LOGS/$name.maxrss" "$@"
+  echo "$name $((SECONDS - start)) s, peak RAM $(($(tail -1 "$LOGS/$name.maxrss") / 1024)) MiB" | tee -a "$RESULTS/timings.txt"
 }
 
 CHECK=("$PY" "$REPO_DIR/scripts/restore_check.py")
@@ -103,7 +110,7 @@ if [ "$SCORED" = 1 ]; then
   S=$RESULTS/scored
   "${CHECK[@]}" build --pairs "$DATA/pairs/test" --out "$S" --clips "$CLIPS" --exclude $EXCLUDE
   "$CLI" restore "$S/degraded.mp4" "$S/crops.mp4" --show-crops
-  timed scored "$CLI" restore "$S/degraded.mp4" "$S/restored.mp4" --models "$MODELS" --lora "$MODELS/$LORA"
+  timed scored "$CLI" restore "$S/degraded.mp4" "$S/restored.mp4" --models "$MODELS" --lora "$MODELS/$LORA" "${FLAGS[@]}"
   "${CHECK[@]}" extract --video "$S/restored.mp4" --meta "$S/meta.json" --out "$S/outputs"
   "${CHECK[@]}" stack "$S/degraded.mp4" "$S/restored.mp4" "$S/side_by_side.mp4"
   score "$S" restore-command=outputs
@@ -114,10 +121,10 @@ if [ "$REAL" = 1 ]; then
   R=$RESULTS/real
   "${CHECK[@]}" finevideo --shard "$DATA/finevideo/$FINEVIDEO_SHARD" --out "$R" --seconds "$REAL_SECONDS"
   "$CLI" restore "$R/input.mp4" "$R/crops.mp4" --show-crops
-  timed real "$CLI" restore "$R/input.mp4" "$R/restored.mp4" --models "$MODELS" --lora "$MODELS/$LORA"
+  timed real "$CLI" restore "$R/input.mp4" "$R/restored.mp4" --models "$MODELS" --lora "$MODELS/$LORA" "${FLAGS[@]}"
   "${CHECK[@]}" stack "$R/input.mp4" "$R/restored.mp4" "$R/side_by_side.mp4"
   timed real-scale-auto "$CLI" restore "$R/input.mp4" "$R/restored_scaled.mp4" --models "$MODELS" \
-    --lora "$MODELS/$LORA" --scale auto
+    --lora "$MODELS/$LORA" --scale auto "${FLAGS[@]}"
   FACTOR=$(python3 -c "print($(width "$R/restored_scaled.mp4") / $(width "$R/input.mp4"))")
   "${CHECK[@]}" enlarge "$R/input.mp4" "$FACTOR" "$R/input_enlarged.mp4"
   "${CHECK[@]}" stack "$R/input_enlarged.mp4" "$R/restored_scaled.mp4" "$R/side_by_side_scaled.mp4"
@@ -128,9 +135,9 @@ if [ "$UPSCALE" = 1 ]; then
   U=$RESULTS/upscale
   "${CHECK[@]}" build --pairs "$DATA/pairs/test" --out "$U" --clips "$CLIPS" --shrink 2 --exclude $EXCLUDE
   timed upscale-scale-2 "$CLI" restore "$U/degraded.mp4" "$U/restored_x2.mp4" --models "$MODELS" \
-    --lora "$MODELS/$LORA" --scale 2
+    --lora "$MODELS/$LORA" --scale 2 "${FLAGS[@]}"
   timed upscale-scale-1 "$CLI" restore "$U/degraded.mp4" "$U/restored_x1.mp4" --models "$MODELS" \
-    --lora "$MODELS/$LORA"
+    --lora "$MODELS/$LORA" "${FLAGS[@]}"
   "${CHECK[@]}" enlarge "$U/restored_x1.mp4" 2 "$U/restored_x1_enlarged.mp4"
   "${CHECK[@]}" enlarge "$U/degraded.mp4" 2 "$U/degraded_enlarged.mp4"
   for name in restored_x2 restored_x1_enlarged degraded_enlarged; do
@@ -139,6 +146,34 @@ if [ "$UPSCALE" = 1 ]; then
   "${CHECK[@]}" stack "$U/degraded_enlarged.mp4" "$U/restored_x2.mp4" "$U/side_by_side.mp4"
   score "$U" restore-scale-2=outputs_restored_x2 restore-then-enlarge=outputs_restored_x1_enlarged \
     enlarge-only=outputs_degraded_enlarged
+fi
+
+if [ "$MULTI" = 1 ]; then
+  step "4. two faces, scored: two test clips side by side in each shot"
+  M=$RESULTS/multi
+  "${CHECK[@]}" build --pairs "$DATA/pairs/test" --out "$M" --clips "$CLIPS" --per-shot 2 --exclude $EXCLUDE
+  "$CLI" restore "$M/degraded.mp4" "$M/crops.mp4" --show-crops
+  timed multi-every-face "$CLI" restore "$M/degraded.mp4" "$M/restored.mp4" --models "$MODELS" \
+    --lora "$MODELS/$LORA" "${FLAGS[@]}"
+  timed multi-one-face "$CLI" restore "$M/degraded.mp4" "$M/restored_one.mp4" --models "$MODELS" \
+    --lora "$MODELS/$LORA" --max-faces 1 "${FLAGS[@]}"
+  "${CHECK[@]}" extract --video "$M/restored.mp4" --meta "$M/meta.json" --out "$M/outputs_every"
+  "${CHECK[@]}" extract --video "$M/restored_one.mp4" --meta "$M/meta.json" --out "$M/outputs_one"
+  "${CHECK[@]}" stack "$M/degraded.mp4" "$M/restored.mp4" "$M/side_by_side.mp4"
+  score "$M" every-face=outputs_every max-faces-1=outputs_one
+
+  step "4b. two faces, real footage: FineVideo"
+  T=$RESULTS/multi-real
+  # Not every shard has a video with two faces on screen, so this part may find nothing.
+  if "${CHECK[@]}" finevideo --shard "$DATA/finevideo/$FINEVIDEO_SHARD" --out "$T" --seconds "$REAL_SECONDS" \
+    --faces 2 --min-face 40; then
+    "$CLI" restore "$T/input.mp4" "$T/crops.mp4" --show-crops
+    timed multi-real "$CLI" restore "$T/input.mp4" "$T/restored.mp4" --models "$MODELS" --lora "$MODELS/$LORA" \
+      --scale auto "${FLAGS[@]}"
+    FACTOR=$(python3 -c "print($(width "$T/restored.mp4") / $(width "$T/input.mp4"))")
+    "${CHECK[@]}" enlarge "$T/input.mp4" "$FACTOR" "$T/input_enlarged.mp4"
+    "${CHECK[@]}" stack "$T/input_enlarged.mp4" "$T/restored.mp4" "$T/side_by_side.mp4"
+  fi
 fi
 
 kill "$MONITOR_PID" 2> /dev/null || true

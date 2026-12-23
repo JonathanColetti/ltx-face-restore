@@ -20,8 +20,10 @@ from ltx_face_restore.restore import (
     cut_crop,
     feather_mask,
     output_size,
+    ownership,
     pad_window,
     paste,
+    paste_all,
     pick_scale,
     plan_shots,
     plan_windows,
@@ -29,7 +31,7 @@ from ltx_face_restore.restore import (
     scale_crop,
     scan,
     smooth_track,
-    track,
+    track_faces,
 )
 from ltx_face_restore.video import iter_frames, write_video
 
@@ -91,15 +93,43 @@ def test_blending_crossfades_between_windows() -> None:
     assert 0 < shared[0] < shared[1] < 200
 
 
-def test_track_follows_the_first_largest_face() -> None:
+def test_track_faces_follows_each_face_by_overlap() -> None:
     big, small = Box(0, 0, 50, 50), Box(200, 200, 30, 30)
-    grown = Box(200, 200, 80, 80)
-    tracked = track([[], [big, small], [small, big], [grown, Box(2, 2, 50, 50)], [grown]])
-    assert tracked[0] is None
-    assert tracked[1] == big
-    assert tracked[2] == big
-    assert tracked[3] == Box(2, 2, 50, 50)
-    assert tracked[4] is None
+    grown = Box(200, 200, 80, 80)  # overlaps small too little to be the same face
+    tracks = track_faces([[], [big, small], [small, big], [grown, Box(2, 2, 50, 50)], [grown]])
+    assert tracks == [
+        [None, big, big, Box(2, 2, 50, 50), None],
+        [None, small, small, None, None],
+        [None, None, None, grown, grown],
+    ]
+
+
+def test_track_faces_gives_each_box_to_one_face_only() -> None:
+    a, b = Box(0, 0, 100, 100), Box(60, 0, 100, 100)  # each overlaps the box between them
+    middle = Box(30, 0, 100, 100)
+    tracks = track_faces([[a, b], [middle]])
+    assert sum(t[1] == middle for t in tracks) == 1
+    assert len(tracks) == 2
+
+
+def test_plan_shots_keeps_the_largest_faces() -> None:
+    left, right = Box(60, 180, 100, 100), Box(420, 180, 90, 90)
+    tiny = Box(300, 20, 36, 36)  # a 72 px crop: above min_side, under min_face_ratio of the largest
+    detections: list[list[Box]] = [[left, right, tiny]] * 10
+    shot = plan_shots(detections, [], (480, 640), SMALL)[0]
+    assert len(shot.faces) == 2
+    assert [round(crops[0].face_center[0]) for crops in shot.faces] == [110, 465]  # largest first
+    one = plan_shots(detections, [], (480, 640), RestoreConfig(size=64, window=9, overlap=2, max_faces=1))[0]
+    assert len(one.faces) == 1
+    assert one.faces[0][0].side == shot.faces[0][0].side
+    every = plan_shots(detections, [], (480, 640), RestoreConfig(size=64, window=9, overlap=2, min_face_ratio=0))[0]
+    assert len(every.faces) == 3
+
+
+def test_plan_shots_skips_a_face_seen_in_too_few_frames() -> None:
+    detections: list[list[Box]] = [[FACE, Box(450, 100, 90, 90)]] * 3 + [[FACE]] * 7
+    shot = plan_shots(detections, [], (480, 640), SMALL)[0]
+    assert len(shot.faces) == 1
 
 
 def test_smooth_track_fills_gaps() -> None:
@@ -136,9 +166,43 @@ def test_paste_of_an_unchanged_crop_keeps_the_frame() -> None:
 def test_shots_without_a_face_are_left_alone() -> None:
     detections: list[list[Box]] = [[FACE]] * 10 + [[]] * 10
     shots = plan_shots(detections, [10], (480, 640), SMALL)
-    assert shots[0].crops is not None
-    assert len(shots[0].crops) == 10
-    assert shots[1].crops is None
+    assert len(shots[0].faces) == 1
+    assert len(shots[0].faces[0]) == 10
+    assert shots[1].faces == []
+
+
+def test_crops_remember_the_face_center_when_pushed_inside_the_frame() -> None:
+    crop = crops_for(np.array([[20.0, 30.0, 50.0]]), (480, 640), 2.0)[0]
+    assert (crop.x, crop.y) == (0, 0)
+    assert crop.face_center == (20.0, 30.0)
+    assert scale_crop(crop, 2.0, (960, 1280)).face_center == (40.0, 60.0)
+    assert Crop(0, 0, 100).face_center == (50.0, 50.0)
+
+
+def test_ownership_gives_each_pixel_to_the_nearer_face() -> None:
+    left = Crop(0, 0, 200, center=(100.0, 100.0))
+    right = Crop(100, 0, 200, center=(200.0, 100.0))
+    weight = ownership(left, [right], seam=0.1)[..., 0]
+    assert weight.shape == (200, 200)
+    assert weight[100, 100] == 1.0  # its own face center
+    assert weight[100, 199] == 0.0  # the other face center
+    assert 0.3 < weight[100, 150] < 0.7  # the seam, halfway between the centers
+
+
+def test_paste_all_keeps_each_face_on_its_own_side() -> None:
+    frame = np.full((200, 300, 3), 100, np.uint8)
+    left = Crop(0, 0, 200, center=(100.0, 100.0))
+    right = Crop(100, 0, 200, center=(200.0, 100.0))
+    black, white = np.zeros((64, 64, 3), np.uint8), np.full((64, 64, 3), 255, np.uint8)
+    solid = np.ones((200, 200, 1), np.float32)
+    out = paste_all(
+        frame,
+        [(black, left, solid * ownership(left, [right], 0.1)), (white, right, solid * ownership(right, [left], 0.1))],
+    )
+    assert out[100, 100].max() == 0
+    assert out[100, 200].min() == 255
+    assert 0 < out[100, 150, 0] < 255  # a soft seam, not a hard edge
+    assert np.array_equal(paste_all(frame, []), frame)
 
 
 def two_scenes(count: int = 30) -> list[Frame]:
@@ -176,6 +240,26 @@ def test_restore_video_pastes_restored_faces(
     assert frames[0].shape == (480, 640, 3)
     assert frames[0][230, 310].max() < 30  # the face center is now black
     assert abs(int(frames[0][10, 10, 0]) - 40) < 10  # the background is unchanged
+
+
+@pytest.mark.ffmpeg
+def test_restore_video_restores_every_face(tmp_path: Path, fixed_detector: Callable[[list[Box]], FaceDetector]) -> None:
+    source = tmp_path / "in.mp4"
+    write_video(source, two_scenes(10), fps=25.0, crf=0)
+    restored_windows: list[int] = []
+
+    def black(frames: list[Frame]) -> list[Frame]:
+        restored_windows.append(len(frames))
+        return [np.zeros_like(f) for f in frames]
+
+    left, right = Box(60, 180, 100, 100), Box(440, 180, 100, 100)  # crops overlap in the middle
+    output = tmp_path / "out.mp4"
+    shots = restore_video(source, output, fixed_detector([left, right]), black, SMALL)
+    assert len(shots[0].faces) == 2
+    assert len(restored_windows) == 4  # two windows of 9 frames for each of the two faces
+    frame = next(iter_frames(output))
+    assert frame[230, 110].max() < 30
+    assert frame[230, 490].max() < 30
 
 
 @pytest.mark.ffmpeg
@@ -247,7 +331,7 @@ def test_restore_needs_models_unless_showing_crops(tmp_path: Path) -> None:
 
 
 def shots_with_side(side: int) -> list[Shot]:
-    return [Shot(0, 3, [Crop(0, 0, side)] * 3), Shot(3, 5, None)]
+    return [Shot(0, 3, [[Crop(0, 0, side)] * 3]), Shot(3, 5, [])]
 
 
 @pytest.mark.parametrize(

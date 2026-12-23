@@ -1,0 +1,2 @@
+multi-every-face 1167 s, peak RAM 24714 MiB
+multi-one-face 566 s, peak RAM 24375 MiB

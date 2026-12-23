@@ -1,0 +1,12 @@
+{"method": "degraded", "clip": "clean/3nJexBvb5UY_f6372_w0.mp4", "psnr": 32.017154932788, "ssim": 0.9501610020545195, "lpips": 0.10376371549708503, "identity": 0.9819767439281273, "flicker": 2.0780868530273438}
+{"method": "degraded", "clip": "clean/7UQMqOkGD8M_f3056_w0.mp4", "psnr": 29.002042753737186, "ssim": 0.8605752922295461, "lpips": 0.1877442534480776, "identity": 0.909103376972366, "flicker": 2.9238288402557373}
+{"method": "degraded", "clip": "clean/KqygzQmEuhA_f1068_w0.mp4", "psnr": 26.982108422793544, "ssim": 0.752955445572014, "lpips": 0.4816341698169708, "identity": 0.9207002021679583, "flicker": 6.455849647521973}
+{"method": "degraded", "clip": "clean/SmtJ5Cy4jCM_f2788_w0.mp4", "psnr": 30.995701400233365, "ssim": 0.8746648652177608, "lpips": 0.16901109686919621, "identity": 0.9666075295345097, "flicker": 3.2733895778656006}
+{"method": "every-face", "clip": "clean/3nJexBvb5UY_f6372_w0.mp4", "psnr": 28.159767209491207, "ssim": 0.9040805485729594, "lpips": 0.09200580950294222, "identity": 0.9732321168421875, "flicker": 2.5601069927215576}
+{"method": "every-face", "clip": "clean/7UQMqOkGD8M_f3056_w0.mp4", "psnr": 27.524988205642178, "ssim": 0.8394357029991487, "lpips": 0.11825729480811528, "identity": 0.9198238484518129, "flicker": 2.9453535079956055}
+{"method": "every-face", "clip": "clean/KqygzQmEuhA_f1068_w0.mp4", "psnr": 25.743396231471216, "ssim": 0.7377605399270536, "lpips": 0.2587899076087134, "identity": 0.9351596704522294, "flicker": 5.103765964508057}
+{"method": "every-face", "clip": "clean/SmtJ5Cy4jCM_f2788_w0.mp4", "psnr": 27.886552546810005, "ssim": 0.8746816046922864, "lpips": 0.12885440034525736, "identity": 0.9514927732768318, "flicker": 3.6246070861816406}
+{"method": "max-faces-1", "clip": "clean/3nJexBvb5UY_f6372_w0.mp4", "psnr": 29.45202405379817, "ssim": 0.9102439909889768, "lpips": 0.12544780863182886, "identity": 0.9765709301692352, "flicker": 2.2261745929718018}
+{"method": "max-faces-1", "clip": "clean/7UQMqOkGD8M_f3056_w0.mp4", "psnr": 27.524837766409615, "ssim": 0.839510463500202, "lpips": 0.11786280678851264, "identity": 0.9192928504057453, "flicker": 2.9505293369293213}
+{"method": "max-faces-1", "clip": "clean/KqygzQmEuhA_f1068_w0.mp4", "psnr": 26.02613543561499, "ssim": 0.7159707070597485, "lpips": 0.4797615919794355, "identity": 0.918349831094807, "flicker": 6.418081283569336}
+{"method": "max-faces-1", "clip": "clean/SmtJ5Cy4jCM_f2788_w0.mp4", "psnr": 27.901221552815894, "ssim": 0.8748885404856738, "lpips": 0.1291215568780899, "identity": 0.9512471817555195, "flicker": 3.6213886737823486}

@@ -23,6 +23,11 @@
 
 ## News
 
+- **23 Dec 2026** Runs at home: smaller versions of LTX-2.5 run on a 16 GB card with 25 to 42 GB of RAM, at the same
+  quality. Ready-made [int8](comfyui/ltx-2.5-face-restore-int8.json) and [GGUF](comfyui/ltx-2.5-face-restore-gguf.json)
+  workflows. See [What hardware do I need?](#what-hardware-do-i-need)
+- **23 Dec 2026** The `restore` command now restores every face in a shot, up to 4 by default. See
+  [results/multi-face-check](results/multi-face-check).
 - **23 Dec 2026** Public release: the code, the [LoRA](https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora)
   and the [dataset](https://huggingface.co/datasets/JonathanColetti/ltx-face-restore-pairs) are now open to everyone.
 - **23 Dec 2026** v0.2: retrained after an [audit of the dataset](results/dataset-audit) found 78 clips that showed
@@ -41,6 +46,7 @@
 - [Highlights](#highlights)
   - [How is this different from Lightricks Restore?](#how-is-this-different-from-lightricks-restore)
 - [Quick start: restore a video](#quick-start-restore-a-video)
+  - [What hardware do I need?](#what-hardware-do-i-need)
   - [Restore a whole video](#restore-a-whole-video)
   - [ComfyUI](#comfyui)
   - [Which file do I download?](#which-file-do-i-download)
@@ -88,14 +94,34 @@ which favours it. See [Results](#results).
 
 ## Quick start: restore a video
 
-There are two ways to run it. Both need about 80 GB of disk for the models and plenty of system RAM.
+There are two ways to run it:
 
 | | `restore` command | ComfyUI |
 | --- | --- | --- |
 | Input | any video | one 512x512 clip of a face, 49 frames |
-| Finds, crops and pastes back the face | yes | no, you crop it yourself |
-| Tested on | A100 80 GB | RTX 4090 24 GB, A100 80 GB |
-| Speed | about 60 s per 2 seconds of video (A100) | about 15 s per clip (RTX 4090) |
+| Finds, crops and pastes back the faces | yes, up to 4 per shot | no, you crop each face yourself |
+| Tested on | RTX 4060 Ti 16 GB, A100 80 GB | RTX 4060 Ti 16 GB, RTX 4090 24 GB, A100 80 GB |
+| Speed per 2 seconds of one face | 93 s (4060 Ti, fp8), 60 s (A100) | 54 to 107 s (4060 Ti), 15 s (4090) |
+
+### What hardware do I need?
+
+A 16 GB graphics card runs every option below. System RAM decides which one to use. All were tested on an
+RTX 4060 Ti 16 GB with the same test clips:
+
+| Route | Version | Download | Peak RAM | Time per 2 s clip | Quality (LPIPS ↓) |
+| --- | --- | --- | --- | --- | --- |
+| ComfyUI | [GGUF Q4](comfyui/ltx-2.5-face-restore-gguf.json) | 42 GB | 25 GB | 85 s | 0.062 |
+| ComfyUI | [int8](comfyui/ltx-2.5-face-restore-int8.json) | 50 GB | 42 GB | 68 s | 0.061 |
+| ComfyUI | [full size](comfyui/ltx-2.5-face-restore.json) | 82 GB | 72 GB | 54 s | 0.061 |
+| `restore` | `--quantization fp8-cast` | 75 GB | 25 GB | 93 s per face | same as full size |
+| `restore` | full size | 75 GB | 40 GB | 133 s per face | |
+
+- **Pick the smallest version that fits your RAM.** Quality is the same for all of them. Smaller was not faster on
+  this card.
+- **The `restore` command used only 8.4 GB of GPU memory**, because the weights stream from RAM. Smaller cards may
+  work but were not tried.
+- RAM is the measured peak. Have a few GB more free than that. Machines with less RAM were not tried.
+- Details: [results/lowmem-check](results/lowmem-check) and [results/multi-face-check](results/multi-face-check).
 
 ### Restore a whole video
 
@@ -133,7 +159,7 @@ hf download Lightricks/LTX-2.5 --local-dir models \
 hf download JonathanColetti/ltx-face-restore-ic-lora ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors --local-dir models
 ```
 
-**4. Check which face it will restore.** This draws the face crops on your video, in seconds and without a GPU:
+**4. Check which faces it will restore.** This draws the face crops on your video, in seconds and without a GPU:
 
 ```bash
 uv run ltx-face-restore restore my_video.mp4 crops.mp4 --show-crops
@@ -145,10 +171,14 @@ uv run ltx-face-restore restore my_video.mp4 crops.mp4 --show-crops
 uv run ltx-face-restore restore my_video.mp4 restored.mp4 --models models --lora models/ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors
 ```
 
+With less than 48 GB of RAM, add `--quantization fp8-cast`. It cuts peak RAM from 40 GB to 25 GB at the same quality.
+
 Good to know:
 
-- **One face per shot.** It splits the video at scene cuts and follows the face that is largest when it first
-  appears. Shots where it finds that face in less than half the frames are left as they are.
+- **Every face, up to 4 per shot.** It splits the video at scene cuts and follows each face through the shot. A face
+  is restored when it is found in at least half the frames and is at least 0.4 times the size of the largest one
+  (`--max-faces` and `--min-face-ratio` change this). Each face is restored on its own, so two faces take about twice
+  as long. Where two crops overlap, each pixel goes to the nearer face.
 - **Low resolution video:** add `--scale auto`. The output is then enlarged until the face reaches the 512 px the
   model works at (at most 4x, and at most 3840 px wide), so the restored detail is kept. Only the face gets new
   detail. The rest of the frame is enlarged with ordinary resizing. Without it, the output keeps your resolution and
@@ -156,6 +186,7 @@ Good to know:
 - **Tested end to end** with v0.1, on test clips inside full frames and on a real 360p video. It scores a little
   below running the LoRA on face clips directly. See [results/restore-check](results/restore-check). The
   `--scale` option was checked the same way, also with v0.1: [results/upscale-check](results/upscale-check).
+  Several faces were checked with v0.2 on a 16 GB card: [results/multi-face-check](results/multi-face-check).
 
 ### ComfyUI
 
@@ -195,6 +226,32 @@ hf download JonathanColetti/ltx-face-restore-ic-lora ltx-2.5-22b-ic-lora-face-re
 hf download JonathanColetti/ltx-face-restore-ic-lora comfyui/ltx-2.5-face-restore.json --local-dir .
 ```
 
+**Less RAM?** Use a smaller version ([which one](#what-hardware-do-i-need)). Download it in place of the
+`diffusion_models` and `text_encoders/gemma4-12b` files above, keeping the rest.
+
+For int8 (42 GB of RAM):
+
+```bash
+hf download Lightricks/LTX-2.5 --local-dir models \
+  diffusion_models/ltx-2.5-22b-distilled-transformer-comfy-int8-convrot.safetensors \
+  text_encoders/gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors
+hf download JonathanColetti/ltx-face-restore-ic-lora comfyui/ltx-2.5-face-restore-int8.json --local-dir .
+```
+
+For GGUF Q4 (25 GB of RAM), which also needs the ComfyUI-GGUF nodes:
+
+```bash
+git clone https://github.com/city96/ComfyUI-GGUF custom_nodes/ComfyUI-GGUF
+pip install -r custom_nodes/ComfyUI-GGUF/requirements.txt
+hf download Lightricks/LTX-2.5 --local-dir models text_encoders/gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors
+hf download unsloth/LTX-2.5-GGUF distilled/ltx-2.5-22b-distilled-Q4_K_M.gguf --local-dir models
+mkdir -p models/diffusion_models && mv models/distilled/ltx-2.5-22b-distilled-Q4_K_M.gguf models/diffusion_models/
+hf download JonathanColetti/ltx-face-restore-ic-lora comfyui/ltx-2.5-face-restore-gguf.json --local-dir .
+```
+
+On a 16 GB card, start ComfyUI with `python main.py --reserve-vram 2` for GGUF. Without it the last step ran out of
+GPU memory in testing.
+
 **4. Crop your video to the face.** The LoRA expects a square clip around one face: 512x512 pixels, 49 frames.
 Set `crop=size:size:left:top` to a square around the face, in pixels of your video:
 
@@ -211,7 +268,7 @@ Or skip this: the [`restore` command](#restore-a-whole-video) finds and crops th
 python main.py
 ```
 
-Open http://127.0.0.1:8188, drag `comfyui/ltx-2.5-face-restore.json` into the window, pick `face_512.mp4` in
+Open http://127.0.0.1:8188, drag `comfyui/ltx-2.5-face-restore.json` (or the int8 or GGUF file) into the window, pick `face_512.mp4` in
 **Load Video** and press **Run**. The result shows up in **Save Video** and in `ComfyUI/output/`. On an RTX 4090
 the first run takes about 85 seconds while the models load, then about 15 seconds per clip.
 
@@ -248,6 +305,7 @@ what you need:
 | --- | --- |
 | `ltx-2.5-22b-ic-lora-face-restore-0.2.safetensors` | The LoRA, v0.2 (step 3000, 1.3 GB, ComfyUI format) |
 | `comfyui/ltx-2.5-face-restore.json` | The ComfyUI workflow, ready to use (also in the GitHub repo) |
+| `comfyui/ltx-2.5-face-restore-int8.json`, `-gguf.json` | The same workflow for the smaller LTX-2.5 versions |
 
 Checkpoints, evaluation videos, training logs and the outputs of every check are on the
 [`runs` branch](https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora/tree/runs), so a full download of main stays at 1.3 GB.
@@ -333,7 +391,7 @@ write_video(Path("restored.mp4"), frames, 25.0)
 
 | Setting | Value | Why |
 | --- | --- | --- |
-| Base model | LTX-2.5 22B **distilled**, bf16 | What the evaluation used. IC-LoRA pipelines only run on the distilled model |
+| Base model | LTX-2.5 22B **distilled**, bf16, int8, GGUF Q4 or Q5 | bf16 is what the evaluation used. The smaller versions score the same ([lowmem-check](results/lowmem-check)). IC-LoRA pipelines only run on the distilled model |
 | Resolution | 512x512 face crop | The training resolution |
 | Frames | 49 (any 8k + 1 works) | The training length |
 | Steps | 8 (`DISTILLED_SIGMA_VALUES`), one stage | Distilled schedule |
@@ -343,12 +401,14 @@ write_video(Path("restored.mp4"), frames, 25.0)
 
 | Hardware | Status | Speed per 49-frame clip | Notes |
 | --- | --- | --- | --- |
+| RTX 4060 Ti 16 GB, ComfyUI | Tested | 54 to 107 s, by version | Full size peaked at 72 GB of RAM, GGUF Q4 at 25 GB |
+| RTX 4060 Ti 16 GB, `restore` command | Tested | ~93 s per face with fp8-cast | 25 GB of RAM with fp8-cast, 40 GB without |
 | RTX 4090 24 GB, ComfyUI | Tested | ~15 s (first clip ~85 s) | Needs lots of system RAM: peaked at 71 GB |
 | A100 80 GB, ComfyUI | Tested | ~18 s (first clip ~60 s) | |
 | A100 80 GB, Python | Tested | ~95 s | Needs CPU offload, or it runs out of memory |
 | A100 80 GB, `restore` command | Tested | ~60 s per 49 frames | 7.3 GB of GPU memory with CPU offload |
 | H100 80 GB | Not tested | | Expected to work, faster |
-| Under 24 GB VRAM or less RAM | Not tested | | ComfyUI may still run it, more slowly. Reports welcome |
+| Under 16 GB VRAM or under 32 GB RAM | Not tested | | The `restore` command used 8.4 GB of GPU memory, so it may work. Reports welcome |
 
 Linux, Windows and macOS make no difference to the weights: anything that runs LTX-2.5 can load them.
 
@@ -450,11 +510,11 @@ originals. The creators do not endorse this project.
 
 | Video | Creator | Used in |
 | --- | --- | --- |
-| [FRENCH MUSLIM FOOTBALLER REFUSES TO HOLD ALCOHOL](https://www.youtube.com/watch?v=3nJexBvb5UY) | Smile 2 Jannah | demo, test comparison, evaluation and ComfyUI samples, restore check |
-| [Tamil speaking countries in world! ThamizhQ](https://www.youtube.com/watch?v=7UQMqOkGD8M) | WHY | demo, test comparison, evaluation samples, restore check |
+| [FRENCH MUSLIM FOOTBALLER REFUSES TO HOLD ALCOHOL](https://www.youtube.com/watch?v=3nJexBvb5UY) | Smile 2 Jannah | demo, test comparison, evaluation and ComfyUI samples, restore, low memory and multi face checks |
+| [Tamil speaking countries in world! ThamizhQ](https://www.youtube.com/watch?v=7UQMqOkGD8M) | WHY | demo, test comparison, evaluation samples, restore and multi face checks |
 | [Why Is Pyrocynical Wearing Makeup?](https://www.youtube.com/watch?v=1rxyrZUtm_g) | Cold Ones Clips | validation picture and training samples |
-| [2016 Decided: Post election analysis panel](https://www.youtube.com/watch?v=KqygzQmEuhA) | Ford School of Public Policy | restore check, upscale check |
-| [Carnivore Diet: Crazy delicious, or just plain crazy? Ep47](https://www.youtube.com/watch?v=SmtJ5Cy4jCM) | The Dr. Gundry Podcast | upscale check |
+| [2016 Decided: Post election analysis panel](https://www.youtube.com/watch?v=KqygzQmEuhA) | Ford School of Public Policy | restore, upscale and multi face checks |
+| [Carnivore Diet: Crazy delicious, or just plain crazy? Ep47](https://www.youtube.com/watch?v=SmtJ5Cy4jCM) | The Dr. Gundry Podcast | upscale and multi face checks |
 | [Botox in a bottle? I put Revox Line Relaxer to the test](https://www.youtube.com/watch?v=Ec_lQgZ9wlg) | The Honest Channel, found through [FineVideo](https://huggingface.co/datasets/HuggingFaceFV/finevideo) | real footage in the restore and upscale checks |
 
 If you appear in one of these and want it removed, open an issue and it will be taken down.
@@ -486,18 +546,24 @@ it runs even when unused.
 No. It is an adapter for the LTX-2.5 22B distilled model only, not LTX-2.3, LTX-2 or other video models.
 
 **Out of memory.**
-ComfyUI runs it on a 24 GB card but needs about 71 GB of system RAM. In Python, use `OffloadMode.CPU`, which even
-80 GB cards need. Either way, keep clips at 512x512 and 49 frames.
+Usually system RAM, not the graphics card. Use a smaller version: the int8 or GGUF workflow in ComfyUI, or
+`--quantization fp8-cast` with the `restore` command ([which one](#what-hardware-do-i-need)). If the GPU runs out
+during the last step in ComfyUI, start it with `--reserve-vram 2`. In Python, use `OffloadMode.CPU`, which even 80 GB
+cards need. Either way, keep clips at 512x512 and 49 frames.
 
 **My video is a full frame, not a face crop.**
 Use the [`restore` command](#restore-a-whole-video). It finds the face, restores it and pastes it back.
 
 **Can it restore several people at once?**
-Not yet. The `restore` command restores one face per shot, the largest when it first appears.
+Yes, with the `restore` command: every face in a shot, up to 4 by default (`--max-faces`). In ComfyUI you crop and
+run each face yourself.
 
-**Will there be fp8, GGUF or LTX-2.3 versions?**
-Not yet. Only the bf16 LTX-2.5 LoRA is out. Open an issue if you need one, or retrain with [the reproduce
-scripts](docs/reproduce.md).
+**Does it work with fp8, int8 or GGUF versions of LTX-2.5?**
+Yes. The same LoRA file loads on top of them. int8, GGUF Q4 and GGUF Q5 were tested in ComfyUI and fp8-cast in the
+`restore` command, all at the same quality as bf16. See [What hardware do I need?](#what-hardware-do-i-need)
+
+**Will there be an LTX-2.3 version?**
+Not yet. Open an issue if you need one, or retrain with [the reproduce scripts](docs/reproduce.md).
 
 **Does it work on black and white footage, or on children?**
 Unknown: both were filtered out of training. For archive film, the Lightricks Restore LoRA is the better fit.
@@ -705,7 +771,8 @@ outputs, and those logs are uploaded with the dataset and the model.
 - [x] A `restore` command for whole videos, tested on an A100
 - [ ] Evaluation on real (not synthetic) low quality footage, and on more test channels
 - [x] `--scale` to enlarge low resolution video, so the restored face keeps its detail
-- [ ] More than one face per shot
+- [x] More than one face per shot
+- [x] Smaller LTX-2.5 versions (int8, GGUF, fp8) tested on a 16 GB card
 - [x] Public release
 
 ## Development

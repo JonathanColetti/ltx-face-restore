@@ -1,0 +1,639 @@
+{
+  "json": {
+    "content_fine_category": "Mental Health Tips",
+    "content_metadata": {
+      "characterList": [
+        {
+          "characterId": "1",
+          "description": "Male, dark suit, sits on a brown leather armchair, holds a notepad and pen, asks questions.",
+          "name": "Interviewer"
+        },
+        {
+          "characterId": "2",
+          "description": "Blonde hair, white blazer over a dark top, sits on a light blue sofa, answers questions.",
+          "name": "Woman"
+        },
+        {
+          "characterId": "3",
+          "description": "Bald, dark suit with a light shirt, sits on a light blue sofa, answers questions.",
+          "name": "Man"
+        }
+      ],
+      "description": "An interview focusing on personal experiences and insights about mental health challenges in professional settings.",
+      "fps": 30.0,
+      "qAndA": [
+        {
+          "answer": "Bipolar disorder.",
+          "question": "What mental health condition did the Man struggle with?"
+        },
+        {
+          "answer": "Nelson Mandela and Gandhi.",
+          "question": "Whom did the man use as role models for resilience?"
+        },
+        {
+          "answer": "Human Resources (HR).",
+          "question": "What type of work does the Woman gravitate towards?"
+        },
+        {
+          "answer": "He refers to it as a 'pity party' going on in his brain.",
+          "question": "How does the Man describe the internal struggle he faced?"
+        },
+        {
+          "answer": "Personal responsibility and strong support systems.",
+          "question": "What does the Woman emphasize as crucial for navigating workplace challenges?"
+        }
+      ],
+      "scenes": [
+        {
+          "activities": [
+            {
+              "description": "Interviewer asks questions",
+              "timestamp": {
+                "end_timestamp": "00:04:54.000",
+                "start_timestamp": "00:00:00.000"
+              }
+            },
+            {
+              "description": "Woman and Man answer questions",
+              "timestamp": {
+                "end_timestamp": "00:04:54.000",
+                "start_timestamp": "00:00:00.000"
+              }
+            }
+          ],
+          "audioVisualCorrelation": 0.8,
+          "cast": [
+            "Interviewer",
+            "Woman",
+            "Man"
+          ],
+          "characterInteraction": [
+            {
+              "characters": [
+                "Interviewer",
+                "Woman",
+                "Man"
+              ],
+              "description": "The interviewer facilitates the conversation, guiding the discussion."
+            },
+            {
+              "characters": [
+                "Woman",
+                "Man"
+              ],
+              "description": "The Woman and Man share their experiences openly and honestly, demonstrating a strong and supportive relationship."
+            }
+          ],
+          "contextualRelevance": "The scene addresses the importance of discussing mental health openly in professional settings and emphasizes personal growth and responsibility.",
+          "dynamismScore": 0.5,
+          "mood": {
+            "description": "Calm, Pensive",
+            "keyMoments": [
+              {
+                "changeDescription": "The atmosphere becomes momentarily light-hearted.",
+                "timestamp": "00:01:38.000"
+              },
+              {
+                "changeDescription": "The atmosphere remains light-hearted briefly.",
+                "timestamp": "00:02:41.000"
+              }
+            ]
+          },
+          "narrativeProgression": [
+            {
+              "description": "Interviewer asks about mental health experiences in the workplace.",
+              "timestamp": "00:00:00.000"
+            },
+            {
+              "description": "Man shares his experience with bipolar disorder and contemplating suicide.",
+              "timestamp": "00:00:28.000"
+            },
+            {
+              "description": "Man explains how he took responsibility for his mental health and researched individuals like Nelson Mandela and Gandhi for inspiration.",
+              "timestamp": "00:00:40.000"
+            },
+            {
+              "description": "Woman discusses the importance of accountability and support systems in maintaining mental well-being.",
+              "timestamp": "00:02:48.000"
+            },
+            {
+              "description": "Woman shares her personal experiences with workplace dynamics and the challenges of making decisions that prioritize mental health.",
+              "timestamp": "00:03:06.000"
+            }
+          ],
+          "props": [
+            {
+              "name": "Armchair",
+              "timestamp": {
+                "end_timestamp": "00:04:54.000",
+                "start_timestamp": "00:00:00.000"
+              }
+            },
+            {
+              "name": "Sofa",
+              "timestamp": {
+                "end_timestamp": "00:04:54.000",
+                "start_timestamp": "00:00:00.000"
+              }
+            },
+            {
+              "name": "Coffee table",
+              "timestamp": {
+                "end_timestamp": "00:04:54.000",
+                "start_timestamp": "00:00:00.000"
+              }
+            },
+            {
+              "name": "Bookcase",
+              "timestamp": {
+                "end_timestamp": "00:04:54.000",
+                "start_timestamp": "00:00:00.000"
+              }
+            },
+            {
+              "name": "Notepad and pen",
+              "timestamp": {
+                "end_timestamp": "00:04:54.000",
+                "start_timestamp": "00:00:00.000"
+              }
+            }
+          ],
+          "sceneId": 1,
+          "thematicElements": "Mental health in the workplace, Personal responsibility, Resilience, Support Systems",
+          "timestamps": {
+            "end_timestamp": "00:04:54.133",
+            "start_timestamp": "00:00:00.000"
+          },
+          "title": "Scene 1",
+          "videoEditingDetails": [
+            {
+              "description": "Fade in from black",
+              "timestamps": {
+                "end_timestamp": "00:00:01.000",
+                "start_timestamp": "00:00:00.000"
+              }
+            },
+            {
+              "description": "Fade out to black",
+              "timestamps": {
+                "end_timestamp": "00:04:54.000",
+                "start_timestamp": "00:04:53.000"
+              }
+            }
+          ]
+        }
+      ],
+      "storylines": {
+        "climax": {
+          "description": "The Man's revelation of contemplating suicide and his subsequent journey to recovery.",
+          "timestamp": "00:00:34.000"
+        },
+        "description": "An interview about mental health challenges and personal experiences within the workplace.",
+        "scenes": [
+          1
+        ]
+      },
+      "title": "Personal Experiences with Mental Health in the Workplace",
+      "trimmingSuggestions": [
+        {
+          "description": "The initial introduction could be shortened to jump directly into the heart of the discussion.",
+          "timestamps": {
+            "end_timestamp": "00:00:09.000",
+            "start_timestamp": "00:00:00.000"
+          }
+        },
+        {
+          "description": "Some repetitions and extended pauses could be edited out for a more concise and impactful message.",
+          "timestamps": {
+            "end_timestamp": null,
+            "start_timestamp": null
+          }
+        }
+      ]
+    },
+    "content_parent_category": "Lifestyle",
+    "duration_seconds": 294,
+    "original_json_filename": "f3RcpzE1T9U.json",
+    "original_video_filename": "f3RcpzE1T9U.mp4",
+    "resolution": "640x360",
+    "text_to_speech": "now early in your careers yeah you've wore many hats yes you have separately been in workplaces how have you felt your mental health has been vastly perhaps Peter first to you if you've been in a situation in a in another life where you've been in a workplace and you knew that you were suffering I yes and I was in that situation because I'm in in during the 90s I did have bipolar disorder diagnosed and I and I took medication for it and suicide was one of those options that I contemplated and until I reached a point of one day they said that's it no more and I took a hundred percent responsibility I didn't know how I was gonna do it but I started crawling out of that home what was the first step to taking that responsibility that as you said to realize to realize that it no matter how loving and beautiful people are around me no one is going to care about my life or should care about my life more than I do I I need to take care of my life I need to find out my answer I'm a unique individual and what my work for you is not exactly what works for me but what did for me what I did was to go and research what had people that felt great about life did that I didn't do that's what worked for me so you know Nelson Mandela he seems to have it together he was 27 years in prison if I've been 27 using I don't think I would have lasted two you know what did he do how did he approach the world what was it was his way of thinking so I read a biography on Nelson Mandela III I tried to soak up his personality his way of acting of understanding the world Gandhi was another one you know it going from trying to fit in with society to becoming a disrupter and and through peace through peaceful means through peaceful means to get rid of an empire in India that's a that's a huge achievement so how did he approach people and and it was incredibly similar but the Mandela's of the world and the Gandhis of the world and the Branson's of the world or mother teresa's of the world they have a way of operating in which do not act as victim epi' and that was the that was the lesson for me and and to to realize that there was a pity party going on in my brain you to work closer together have you know the challenge Peter and said stop feeling sorry for yourself oh absolutely wait keep each other accountable to that all the time it has to happen absolutely and and I think it's helpful to have someone like like that around you you know whether it's if someone in the workplace whether it's someone in that environment you know a friend a family member yeah we have years ago did you discover to yourself the effects of look I don't think I've ever I mean we talked about where's that line where it crosses over into a mental health problem something has been diagnosable or not I wouldn't say that crossed that line but definitely you know our levels of mental well-being fluctuate and there are definitely periods at work for one reason another where I can remember you know having been more stressed and usually it comes down to the dynamics of in in in amongst people socially you had a HR boss that was not very HR of different nature because that tends to be the area of a workplace where I gravitate to and so I've worked with HR a lot and I've had you know exactly what I was praised for in one from one manager was what was a problem with another manager and you know the good thing is I think because we adopt that philosophy of taking responsibility and taking that personal responsibility and not going into the victims face that kind of allowed me to say well what are my options here how am I going to deal with this that can I manage up is there and what can I change in this dynamic how do I want to approach it or when is the time for me to move on to a new challenge and take on something because this situation simply isn't working for me and there there can be very difficult decisions for people to make do I stay do I go how do I should I change me should I try and change them how do I tease all of that out but for me that making a decision of moving forward was what was most important not to stay stuck you know okay great yeah",
+    "text_to_speech_word_count": 825,
+    "timecoded_text_to_speech": [
+      {
+        "end": "00:00:04.000",
+        "start": "00:00:00.000",
+        "text": " Now, only in your careers, you've won many hearts."
+      },
+      {
+        "end": "00:00:05.000",
+        "start": "00:00:04.000",
+        "text": " Yes."
+      },
+      {
+        "end": "00:00:08.000",
+        "start": "00:00:05.000",
+        "text": " You have separately been in workplaces."
+      },
+      {
+        "end": "00:00:11.000",
+        "start": "00:00:08.000",
+        "text": " Have you felt your mental health has been passing?"
+      },
+      {
+        "end": "00:00:13.000",
+        "start": "00:00:11.000",
+        "text": " Perhaps, Peter, first to you,"
+      },
+      {
+        "end": "00:00:17.000",
+        "start": "00:00:13.000",
+        "text": " if you've been in a situation in another life where you've been in a workplace"
+      },
+      {
+        "end": "00:00:20.000",
+        "start": "00:00:17.000",
+        "text": " and you knew that you were suffering,"
+      },
+      {
+        "end": "00:00:24.000",
+        "start": "00:00:20.000",
+        "text": " perhaps you didn't know how to handle it at the time."
+      },
+      {
+        "end": "00:00:28.000",
+        "start": "00:00:24.000",
+        "text": " Yes, and I wasn't in that situation because I'm in during the 90s"
+      },
+      {
+        "end": "00:00:33.000",
+        "start": "00:00:28.000",
+        "text": " I did have bipolar disorder diagnosed and I took medication for it"
+      },
+      {
+        "end": "00:00:38.000",
+        "start": "00:00:33.000",
+        "text": " and suicide was one of those options that I contemplated."
+      },
+      {
+        "end": "00:00:41.000",
+        "start": "00:00:38.000",
+        "text": " And until I reached a point of one day, I said, that's it, no more."
+      },
+      {
+        "end": "00:00:44.000",
+        "start": "00:00:41.000",
+        "text": " And I took 100% responsibility."
+      },
+      {
+        "end": "00:00:48.000",
+        "start": "00:00:44.000",
+        "text": " I didn't know how I was going to do it, but I started crawling out of that hole."
+      },
+      {
+        "end": "00:00:51.000",
+        "start": "00:00:48.000",
+        "text": " What was the first step to taking that responsibility?"
+      },
+      {
+        "end": "00:00:53.000",
+        "start": "00:00:51.000",
+        "text": " As you said, that's it."
+      },
+      {
+        "end": "00:00:59.000",
+        "start": "00:00:53.000",
+        "text": " I realized that it no matter how loving and beautiful people are around me,"
+      },
+      {
+        "end": "00:01:04.000",
+        "start": "00:00:59.000",
+        "text": " no one is going to care about my life or should care about my life more than I do."
+      },
+      {
+        "end": "00:01:07.000",
+        "start": "00:01:04.000",
+        "text": " I need to take care of my life."
+      },
+      {
+        "end": "00:01:09.000",
+        "start": "00:01:07.000",
+        "text": " I need to find out my answer."
+      },
+      {
+        "end": "00:01:14.000",
+        "start": "00:01:09.000",
+        "text": " I'm a unique individual and what might work for you is not exactly about work for me."
+      },
+      {
+        "end": "00:01:16.000",
+        "start": "00:01:14.000",
+        "text": " But what did work for you?"
+      },
+      {
+        "end": "00:01:21.000",
+        "start": "00:01:16.000",
+        "text": " For me, what I did was to go and research."
+      },
+      {
+        "end": "00:01:27.000",
+        "start": "00:01:21.000",
+        "text": " I had people that felt great about life that I didn't do."
+      },
+      {
+        "end": "00:01:30.000",
+        "start": "00:01:27.000",
+        "text": " That's what worked for me."
+      },
+      {
+        "end": "00:01:32.000",
+        "start": "00:01:30.000",
+        "text": " Nelson Mandela."
+      },
+      {
+        "end": "00:01:34.000",
+        "start": "00:01:32.000",
+        "text": " He seems to have it together."
+      },
+      {
+        "end": "00:01:36.000",
+        "start": "00:01:34.000",
+        "text": " He was 27 years in prison."
+      },
+      {
+        "end": "00:01:40.000",
+        "start": "00:01:36.000",
+        "text": " If I had been 27 years in prison, I don't think I would have lasted two."
+      },
+      {
+        "end": "00:01:41.000",
+        "start": "00:01:40.000",
+        "text": " What did he do?"
+      },
+      {
+        "end": "00:01:43.000",
+        "start": "00:01:41.000",
+        "text": " How did he approach the world?"
+      },
+      {
+        "end": "00:01:45.000",
+        "start": "00:01:43.000",
+        "text": " What was he, his way of thinking?"
+      },
+      {
+        "end": "00:01:48.000",
+        "start": "00:01:45.000",
+        "text": " So I read a biography on Nelson Mandela."
+      },
+      {
+        "end": "00:01:54.000",
+        "start": "00:01:48.000",
+        "text": " I tried to soak up his personality, his way of understanding the world."
+      },
+      {
+        "end": "00:02:03.000",
+        "start": "00:01:54.000",
+        "text": " Gandhi was another one, going from trying to fit in with society to becoming a disruptor and through peace."
+      },
+      {
+        "end": "00:02:09.000",
+        "start": "00:02:03.000",
+        "text": " Through peaceful means to get rid of an empire in India."
+      },
+      {
+        "end": "00:02:11.000",
+        "start": "00:02:09.000",
+        "text": " That's a huge achievement."
+      },
+      {
+        "end": "00:02:14.000",
+        "start": "00:02:11.000",
+        "text": " So how did he approach people?"
+      },
+      {
+        "end": "00:02:17.000",
+        "start": "00:02:14.000",
+        "text": " It was incredibly similar."
+      },
+      {
+        "end": "00:02:24.000",
+        "start": "00:02:17.000",
+        "text": " Mandela's of the world and the Gandhi's of the world and the Bransons of the world or Mother Teresa's of the world."
+      },
+      {
+        "end": "00:02:31.000",
+        "start": "00:02:24.000",
+        "text": " They have a way of operating in which they do not act as victim ever."
+      },
+      {
+        "end": "00:02:34.000",
+        "start": "00:02:31.000",
+        "text": " That was the lesson for me."
+      },
+      {
+        "end": "00:02:39.000",
+        "start": "00:02:34.000",
+        "text": " And to realize that there was a pity party going on in my brain."
+      },
+      {
+        "end": "00:02:41.000",
+        "start": "00:02:39.000",
+        "text": " You two work closely together."
+      },
+      {
+        "end": "00:02:46.000",
+        "start": "00:02:41.000",
+        "text": " Have you ever challenged Peter and said, stop feeling sorry for yourself?"
+      },
+      {
+        "end": "00:02:47.000",
+        "start": "00:02:46.000",
+        "text": " Absolutely."
+      },
+      {
+        "end": "00:02:51.000",
+        "start": "00:02:47.000",
+        "text": " We keep each other accountable to that all the time."
+      },
+      {
+        "end": "00:02:52.000",
+        "start": "00:02:51.000",
+        "text": " It has to happen."
+      },
+      {
+        "end": "00:02:54.000",
+        "start": "00:02:52.000",
+        "text": " Absolutely."
+      },
+      {
+        "end": "00:02:58.000",
+        "start": "00:02:54.000",
+        "text": " And I think it's helpful to have someone like that around you."
+      },
+      {
+        "end": "00:03:04.000",
+        "start": "00:02:58.000",
+        "text": " Whether it's someone in the workplace, whether it's someone at home, a friend or family member."
+      },
+      {
+        "end": "00:03:11.000",
+        "start": "00:03:04.000",
+        "text": " And I think you just got to discover yourself the effects of mental ill health and the workplace."
+      },
+      {
+        "end": "00:03:16.000",
+        "start": "00:03:11.000",
+        "text": " I don't think I've ever, I mean we talk about where is that line where it crosses over into a mental health problem."
+      },
+      {
+        "end": "00:03:18.000",
+        "start": "00:03:16.000",
+        "text": " Something that being diagnosable or not."
+      },
+      {
+        "end": "00:03:25.000",
+        "start": "00:03:18.000",
+        "text": " I wouldn't say that across that line, but definitely, you know, our levels of mental wellbeing fluctuate."
+      },
+      {
+        "end": "00:03:32.000",
+        "start": "00:03:25.000",
+        "text": " And there are definitely periods at work for one reason or another where I can remember, you know, having been more stressed."
+      },
+      {
+        "end": "00:03:38.000",
+        "start": "00:03:32.000",
+        "text": " And usually it comes down to the dynamics of in amongst people socially."
+      },
+      {
+        "end": "00:03:40.000",
+        "start": "00:03:38.000",
+        "text": " You had a HR boss."
+      },
+      {
+        "end": "00:03:41.000",
+        "start": "00:03:40.000",
+        "text": " HR boss."
+      },
+      {
+        "end": "00:03:42.000",
+        "start": "00:03:41.000",
+        "text": " Yeah, I have."
+      },
+      {
+        "end": "00:03:44.000",
+        "start": "00:03:42.000",
+        "text": " That was not very HR issue."
+      },
+      {
+        "end": "00:03:45.000",
+        "start": "00:03:44.000",
+        "text": " Yes, yeah."
+      },
+      {
+        "end": "00:03:51.000",
+        "start": "00:03:45.000",
+        "text": " And well, I've had a number of different HR because that tends to be the area of a workplace where I gravitate to."
+      },
+      {
+        "end": "00:03:53.000",
+        "start": "00:03:51.000",
+        "text": " And so I've worked with HR a lot."
+      },
+      {
+        "end": "00:04:01.000",
+        "start": "00:03:53.000",
+        "text": " And I've had, you know, exactly what I was praised for in one from one manager was what was a problem with another manager."
+      },
+      {
+        "end": "00:04:16.000",
+        "start": "00:04:01.000",
+        "text": " And, you know, the good thing is, I think because we adopt that philosophy of taking responsibility and taking that personal responsibility and not going into the victim's face that kind of allowed me to say, well, what are my options here?"
+      },
+      {
+        "end": "00:04:18.000",
+        "start": "00:04:16.000",
+        "text": " How am I going to deal with this?"
+      },
+      {
+        "end": "00:04:23.000",
+        "start": "00:04:18.000",
+        "text": " Can I manage up? Is there, and what can I change in this dynamic? How do I want to approach it?"
+      },
+      {
+        "end": "00:04:30.000",
+        "start": "00:04:23.000",
+        "text": " Or when is the time for me to move on to a new challenge and take on something new because this situation simply isn't working for me?"
+      },
+      {
+        "end": "00:04:33.000",
+        "start": "00:04:30.000",
+        "text": " And there can be very difficult decisions for people to make."
+      },
+      {
+        "end": "00:04:36.000",
+        "start": "00:04:33.000",
+        "text": " Do I stay? Do I go?"
+      },
+      {
+        "end": "00:04:38.000",
+        "start": "00:04:36.000",
+        "text": " How do I, should I change me?"
+      },
+      {
+        "end": "00:04:40.000",
+        "start": "00:04:38.000",
+        "text": " Should I try and change them?"
+      },
+      {
+        "end": "00:04:43.000",
+        "start": "00:04:40.000",
+        "text": " How do I tease all of that out?"
+      },
+      {
+        "end": "00:04:52.000",
+        "start": "00:04:43.000",
+        "text": " But for me, that making a decision and moving forward was what was most important, not to stay stuck in..."
+      },
+      {
+        "end": "00:04:54.000",
+        "start": "00:04:52.000",
+        "text": " Okay, great. Yeah."
+      }
+    ],
+    "youtube_age_limit": 0,
+    "youtube_categories": [
+      "People & Blogs"
+    ],
+    "youtube_channel": "Mental Wealth TV by WMHI",
+    "youtube_channel_follower_count": 2070,
+    "youtube_comment_count": 36,
+    "youtube_description": "#bipolardisorder #bipolarawareness #MentalWealth #bipolar #mentalhealth\n\nFOR A MORE DETAILED STORY OF PETER'S RECOVERY FROM BIPOLAR DISORDER GO HERE https://youtu.be/p_LSZw0CZNI \n\nPeter Diaz talks about his recovery from bipolar mental health story\n\nIn this interview, Ian Horner, editor and journalist, asks Mental Wealth authors, Emi Golding and Peter Diaz, about their personal mental health story. Both authors provide insightful yet pragmatic responses to this discussion. \n\nBoth Peter and Emi have the knowledge, skills, credentials, and experience to guide you through the process of bringing good mental health into your workplace. Peter is also upfront about his personal encounters with bipolar, providing sage insight and perspective. Their credentials are extensive, but more importantly, together with their team at the Workplace Mental Health Institute, they have real-life experience working with organizations worldwide. They don\u2019t just bring an academic view; their decades of experience have helped them to address practical problems, (expected) resistance, and the unique challenges organizations face.\n\nFOR A MORE DETAILED STORY OF PETER'S RECOVERY, GO HERE https://youtu.be/p_LSZw0CZNI \n\nIf you want to learn about the many techniques that have helped Peter and many thousands like him beat their Bipolar, check our LATEST BIPOLAR ONLINE COURSE here https://thewmhionline.com/course/beating-bipolar-disorder-course/\n\nTO WATCH THE REST OF THE FULL INTERVIEW, GO HERE https://youtu.be/UfeRY3Nnnro\n\n\n*More Workplace Mental Health Videos*\n\nWhy are People Addicted to Negativity?\n\u25bahttps://youtu.be/F_e-gpXQP20\n\nPeople Are Waking Up To Mental Health In The Workplace \n\u25ba https://youtu.be/teY7Sn5t50g\n\nWhat Is The Difference Between Normal Stress And Abnormal Stress?\n\u25bahttps://youtu.be/pBdimStH1S0\n\n\nYou can get a copy of Mental Wealth: An Essential Guide to Workplace Mental Health and Wellbeing at https://thementalwealthguide.com/\n\nThe Workplace Mental Health Institute is dedicated to helping corporates improve the workplace mental health and wellbeing experience of their workforces. For more information go to https://www.thewmhi.com\n\nhttps://thementalwealthguide.com\nhttps://www.thewmhi.com\n\nTO WATCH THE REST OF THE FULL INTERVIEW ON RECOVERY FROM BIPOLAR DISORDER, GO HERE https://youtu.be/UfeRY3Nnnro\n\n\u2794 Stay Connected With The Workplace Mental Health Institute\n\n\u25ba Facebook: https://www.facebook.com/WorkplaceMentalHealthInstitute\n\u25ba Twitter: https://twitter.com/mentalhealthrec\n\u25ba Instagram: https://www.instagram.com/workplacementalhealthinstitute/\n\u25ba LinkedIn: https://www.linkedin.com/company/workplace-mental-health-institute\n\u25ba Website: https://www.thewmhi.com/\n\n\n\u2794 Don't Forget To SUBSCRIBE!\nhttps://www.youtube.com/channel/UCwdP399IeMF_bUyxVRr-xjQ/?sub_confirmation=1",
+    "youtube_like_count": 103,
+    "youtube_tags": [
+      "Resilience",
+      "Leadership",
+      "Mental Health",
+      "Mindfulness",
+      "Emi Golding",
+      "Ian Horner",
+      "Mental Wealth",
+      "Bipolar",
+      "my bipolar story",
+      "Peter Diaz Bipolar",
+      "peter diaz mental health",
+      "peter diaz mental wealth",
+      "workplace mental health",
+      "emi golding psychologist",
+      "emi golding mental health",
+      "emi golding mental wealth",
+      "peter diaz psychologist",
+      "pedro diaz mental health",
+      "recovery from bipolar",
+      "mental health in the workplace",
+      "bipolar disorder"
+    ],
+    "youtube_title": "Recovery from bipolar is possible - mental health story (Peter Diaz tells his story)",
+    "youtube_upload_date": "20200109",
+    "youtube_view_count": 8700
+  }
+}

@@ -62,7 +62,7 @@ Code, data pipeline and training scripts are on [GitHub](https://github.com/Jona
 
 - [Highlights](#highlights)
   - [How is this different from Lightricks Restore?](#how-is-this-different-from-lightricks-restore)
-- [Quick start: restore a video](#quick-start-restore-a-video) ([whole video](#restore-a-whole-video), [ComfyUI](#comfyui), [which file](#which-file-do-i-download), [Python](#python), [settings and hardware](#recommended-settings-and-hardware))
+- [Quick start: restore a video](#quick-start-restore-a-video) ([hardware](#what-hardware-do-i-need), [whole video](#restore-a-whole-video), [ComfyUI](#comfyui), [which file](#which-file-do-i-download), [Python](#python), [settings and hardware](#recommended-settings-and-hardware))
 - [Results](#results)
 - [FAQ and troubleshooting](#faq-and-troubleshooting)
 - [Training data](#training-data) ([dataset on Hugging Face](https://huggingface.co/datasets/JonathanColetti/ltx-face-restore-pairs)) · [Versions](#versions)

@@ -10,6 +10,21 @@ You need [ComfyUI](https://github.com/comfyanonymous/ComfyUI),
 ComfyUI-LTXVideo `ced6bad` on an RTX 4090 24 GB and an A100 80 GB. See
 [`results/comfyui-check`](../results/comfyui-check).
 
+## Smaller versions
+
+Two more files load smaller versions of LTX-2.5 and are otherwise the same. All three were tested on an RTX 4060 Ti
+16 GB, with the same scores ([`results/lowmem-check`](../results/lowmem-check)):
+
+| File | Transformer and text encoder | Peak RAM | Extra |
+| --- | --- | --- | --- |
+| [`ltx-2.5-face-restore.json`](ltx-2.5-face-restore.json) | bf16 | 72 GB | |
+| [`ltx-2.5-face-restore-int8.json`](ltx-2.5-face-restore-int8.json) | official Lightricks int8 | 42 GB | |
+| [`ltx-2.5-face-restore-gguf.json`](ltx-2.5-face-restore-gguf.json) | unsloth GGUF Q4_K_M and int8 text encoder | 25 GB | needs [ComfyUI-GGUF](https://github.com/city96/ComfyUI-GGUF), and `--reserve-vram 2` on a 16 GB card |
+
+In the GGUF file the transformer loads with **Unet Loader (GGUF)**, and the optional Lightricks API text encoders
+are muted because they reject a `.gguf` model name. For Q5_K_M, run
+`scripts/make_comfyui_workflow.py --variant gguf --gguf-quant Q5_K_M`.
+
 ## What changed from the Lightricks workflow
 
 This file is a modified copy of the Lightricks workflow
@@ -26,6 +41,7 @@ Only these settings differ:
 | Sampler: noise seed | 42 | 0 (the evaluation seed) |
 | Start image node | Load Image (`example.png`) | a blank Empty Image: Load Image runs even when use image input is off, and fails without a real file |
 | Notes | | Deblur references point to this LoRA, and a new note lists these changes and the license terms |
+| Load Models: transformer and text encoder, Model Links | bf16 | int8 or GGUF files, in the int8 and GGUF versions only |
 
 ## License
 
