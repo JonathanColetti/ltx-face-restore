@@ -74,6 +74,10 @@ It is **not a standalone model**. It runs on top of the LTX-2.5 **distilled** mo
 [Lightricks/LTX-2.5](https://huggingface.co/Lightricks/LTX-2.5) (accept its terms first), and it needs the degraded
 video as the IC-LoRA reference: it restores the clip you give it, it does not generate from text alone.
 
+Downloads are gated with instant approval: log in to Hugging Face, tick the two license boxes on the
+[model page](https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora) and the files unlock straight away.
+Command-line downloads need `hf auth login` first. See [License](#license) for why.
+
 ### ComfyUI
 
 Use the ready-made workflow, [`comfyui/ltx-2.5-face-restore.json`](comfyui/ltx-2.5-face-restore.json): Lightricks'
@@ -83,8 +87,8 @@ A100 80 GB ([results](results/comfyui-check)).
 1. Install [ComfyUI](https://github.com/comfyanonymous/ComfyUI) and
    [ComfyUI-LTXVideo](https://github.com/Lightricks/ComfyUI-LTXVideo).
 2. Drag `ltx-2.5-face-restore.json` into ComfyUI.
-3. Download every model in its **Model Links** note into the folders it shows (accept the LTX-2.5 terms on
-   Hugging Face first), including `ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors` into `ComfyUI/models/loras/`.
+3. Download every model in its **Model Links** note into the folders it shows (accept the LTX-2.5 terms and this
+   LoRA's terms on Hugging Face first), including `ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors` into `ComfyUI/models/loras/`.
 4. Load your 512x512 face clip in **Load Video** and run. The result appears in **Save Video**.
 
 <details>
@@ -536,6 +540,8 @@ manipulated video as genuine, or to identify people. The LTX-2.x Community Licen
   [LTX-2.x Community License](https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2_x), a copy of which ships with
   the weights. Its use restrictions (Section 4 and Attachment A) apply in full, and entities with annual revenue of
   $10M or more need a paid license from Lightricks for any use other than a Non-Commercial Purpose.
+  Section 3.5 forbids passing a derivative to such an entity without that license, so the Hugging Face download
+  asks you to confirm this first (instant, automatic approval, like Lightricks' own repos).
 - ComfyUI workflow: a modified copy of Lightricks' workflow, under the LTX-2 Community License
   ([`comfyui/LICENSE-LTX-2`](comfyui/LICENSE-LTX-2)).
 - Dataset: clips from CC BY videos, credited in `CREDITS.md`; the processed clips are shared under CC BY with the
