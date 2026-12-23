@@ -33,8 +33,8 @@
 
 - [Highlights](#highlights)
 - [Quick start: restore a video](#quick-start-restore-a-video)
-  - [Which file do I download?](#which-file-do-i-download)
   - [ComfyUI](#comfyui)
+  - [Which file do I download?](#which-file-do-i-download)
   - [Python](#python)
   - [Recommended settings and hardware](#recommended-settings-and-hardware)
 - [Results](#results)
@@ -61,37 +61,71 @@
 
 ## Quick start: restore a video
 
-### Which file do I download?
-
-From the [model repo](https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora) you need **one file**:
-
-| File | Use it? |
-| --- | --- |
-| `ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors` | **Yes.** The LoRA (step 3000, 1.3 GB, ComfyUI format) |
-| `comfyui/ltx-2.5-face-restore.json` | For ComfyUI: the workflow, ready to use (also in this GitHub repo) |
-| `face_restore_ic_lora/checkpoints/step_*/weights.safetensors` | Only to compare training steps. `step_03000` is the same file as above |
-| `face_restore_ic_lora/eval/`, `samples/`, `logs/`, `wandb/` | No. Evaluation, validation videos and training logs |
-
-It is **not a standalone model**. It runs on top of the LTX-2.5 **distilled** model from
-[Lightricks/LTX-2.5](https://huggingface.co/Lightricks/LTX-2.5) (accept its terms first), and it needs the degraded
-video as the IC-LoRA reference: it restores the clip you give it, it does not generate from text alone.
-
-Downloads are gated with instant approval: log in to Hugging Face, tick the two license boxes on the
-[model page](https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora) and the files unlock straight away.
-To download from the command line, run `hf auth login` first. See [License](#license) for why.
+This uses ComfyUI, the tested route. You need an NVIDIA GPU with 24 GB or more, about 80 GB of disk for the models,
+and plenty of system RAM (the tested run peaked at 71 GB).
 
 ### ComfyUI
 
-Use the workflow in [`comfyui/ltx-2.5-face-restore.json`](comfyui/ltx-2.5-face-restore.json). It is the Lightricks
-LTX-2.5 V2V IC-LoRA workflow with this LoRA and its settings already applied. Tested on an RTX 4090 24 GB and an
-A100 80 GB ([results](results/comfyui-check)).
+**1. Accept the terms** on [Lightricks/LTX-2.5](https://huggingface.co/Lightricks/LTX-2.5) and on
+[this LoRA](https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora). Both approve you instantly
+([why this LoRA asks](#license)). Then log in:
 
-1. Install [ComfyUI](https://github.com/comfyanonymous/ComfyUI) and
-   [ComfyUI-LTXVideo](https://github.com/Lightricks/ComfyUI-LTXVideo).
-2. Drag `ltx-2.5-face-restore.json` into ComfyUI.
-3. Download every model in its **Model Links** note into the folders it shows (accept the terms for LTX-2.5 and for
-   this LoRA on Hugging Face first), including `ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors` into `ComfyUI/models/loras/`.
-4. Load your 512x512 face clip in **Load Video** and run. The result appears in **Save Video**.
+```bash
+pip install -U huggingface_hub
+hf auth login
+```
+
+**2. Install ComfyUI and the LTX nodes.** Skip this if you already have both.
+
+```bash
+git clone https://github.com/comfyanonymous/ComfyUI
+cd ComfyUI
+python -m venv .venv && source .venv/bin/activate
+pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu128
+pip install -r requirements.txt
+git clone https://github.com/Lightricks/ComfyUI-LTXVideo custom_nodes/ComfyUI-LTXVideo
+pip install -r custom_nodes/ComfyUI-LTXVideo/requirements.txt
+```
+
+Tested with ComfyUI `908b255` and ComfyUI-LTXVideo `ced6bad`.
+
+**3. Download the models and the workflow** from inside the `ComfyUI` folder (about 80 GB):
+
+```bash
+hf download Lightricks/LTX-2.5 --local-dir models \
+  diffusion_models/ltx-2.5-22b-distilled-transformer-bf16.safetensors \
+  vae/ltx-2.5-video-vae-bf16.safetensors \
+  vae/ltx-2.5-audio-vae-bf16.safetensors \
+  text_encoders/gemma4-12b-with-proj-ltx-2.5-bf16.safetensors
+hf download Comfy-Org/gemma-4 text_encoders/gemma4_e2b_it_bf16.safetensors --local-dir models
+hf download JonathanColetti/ltx-face-restore-ic-lora ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors --local-dir models/loras
+hf download JonathanColetti/ltx-face-restore-ic-lora comfyui/ltx-2.5-face-restore.json --local-dir .
+```
+
+**4. Crop your video to the face.** The LoRA expects a square clip around one face: 512x512 pixels, 49 frames.
+Set `crop=size:size:left:top` to a square around the face, in pixels of your video:
+
+```bash
+ffmpeg -i my_video.mp4 -vf "crop=600:600:340:60,scale=512:512,fps=25" -frames:v 49 \
+  -c:v libx264 -pix_fmt yuv420p input/face_512.mp4
+```
+
+If your video is 1080p and the face is large, `ltx-face-restore curate` can find and crop the face for you (see
+[Train your own](#train-your-own)).
+
+**5. Run it.**
+
+```bash
+python main.py
+```
+
+Open http://127.0.0.1:8188, drag `comfyui/ltx-2.5-face-restore.json` into the window, pick `face_512.mp4` in
+**Load Video** and press **Run**. The result shows up in **Save Video** and in `ComfyUI/output/`. On an RTX 4090
+the first run takes about 85 seconds while the models load, then about 15 seconds per clip.
+
+> [!NOTE]
+> This is not a standalone model. It runs on top of LTX-2.5 and restores the clip you give it. It does not make
+> video from text alone.
 
 #### Or edit the original Lightricks workflow
 
@@ -104,7 +138,7 @@ from ComfyUI-LTXVideo and change these settings (the file in this repo is exactl
 | **Input Parameters** | use image input | **off** (it is on by default and feeds the Load Image still into the video) |
 | **Input Parameters** | enhance positive prompt | leave off |
 | **Source Video** (open the subgraph) | Resize Image/Mask, shorter side | **512** instead of 544, the training size |
-| **Prompt (positive)** | text | the training caption, under [Python](#python) |
+| **Prompt (positive)** | text | the training caption (`CAPTION` under [Python](#python)) |
 | **Sampler** | noise seed | 0, the evaluation seed (optional) |
 | **Load Image** | image | any image file (it is not used), or replace the node with **Empty Image**: it runs even with use image input off, and fails if its file is missing |
 
@@ -113,18 +147,58 @@ from ComfyUI-LTXVideo and change these settings (the file in this repo is exactl
 - **How the workflow file is made:** [`scripts/make_comfyui_workflow.py`](scripts/make_comfyui_workflow.py) builds
   it from the Lightricks file. It is under the LTX-2 Community License. See [`comfyui/`](comfyui).
 
+### Which file do I download?
+
+The [model repo](https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora) holds more than the LoRA. You only
+need the first file. The rest is for checking the results:
+
+| File | Use it? |
+| --- | --- |
+| `ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors` | **Yes.** The LoRA (step 3000, 1.3 GB, ComfyUI format) |
+| `comfyui/ltx-2.5-face-restore.json` | For ComfyUI: the workflow, ready to use (also in this GitHub repo) |
+| `face_restore_ic_lora/checkpoints/step_*/weights.safetensors` | Only to compare training steps. `step_03000` is the same file as above |
+| `face_restore_ic_lora/eval/`, `samples/`, `logs/`, `wandb/` | No. Evaluation, validation videos and training logs |
+
 ### Python
 
-This is the code path [`scripts/evaluate.py`](scripts/evaluate.py) runs. Install the pipelines from
-[Lightricks/LTX-2](https://github.com/Lightricks/LTX-2), download the LTX-2.5 split files, then:
+This is the code path [`scripts/evaluate.py`](scripts/evaluate.py) runs, and the one the results table comes from.
+Install the Lightricks pipelines and download the models (after accepting the terms, as in step 1 above):
+
+```bash
+git clone https://github.com/Lightricks/LTX-2
+cd LTX-2
+uv sync
+hf download Lightricks/LTX-2.5 --local-dir models \
+  diffusion_models/ltx-2.5-22b-distilled-transformer-bf16.safetensors \
+  vae/ltx-2.5-video-vae-bf16.safetensors \
+  vae/ltx-2.5-audio-vae-bf16.safetensors \
+  latent_upscale_models/ltx-2.5-latent-spatial-upscaler-x2-bf16-1.0.safetensors \
+  text_encoders/gemma4-12b-with-proj-ltx-2.5-bf16.safetensors
+hf download JonathanColetti/ltx-face-restore-ic-lora ltx-2.5-22b-ic-lora-face-restore-0.1.safetensors --local-dir .
+uv pip install opencv-python-headless
+```
+
+Tested with LTX-2 `c3a7efb`. There, `uv sync` failed on an optional `natten` extra whose package index was down.
+[`scripts/train_on_gpu.sh`](scripts/train_on_gpu.sh) removes that extra before syncing.
+
+Then put your face clip from step 4 next to it as `face_512.mp4`, save this as `restore.py` and run
+`uv run python restore.py`. It writes `restored.mp4`.
 
 ```python
+import cv2
+import numpy as np
 import torch
 from ltx_core.loader import LTXV_LORA_COMFY_RENAMING_MAP, LoraPathStrengthAndSDOps
 from ltx_pipelines.ic_lora import ICLoraPipeline, ICLoraStageConfig
 from ltx_pipelines.utils.constants import DISTILLED_SIGMA_VALUES
 from ltx_pipelines.utils.model_paths import ModelPaths
 from ltx_pipelines.utils.types import OffloadMode
+
+# The prompt every training pair used
+CAPTION = (
+    "A close-up video of a person's face, restored to sharp, natural, high quality detail with clean skin texture, "
+    "clear eyes and teeth, keeping the same identity, expression and motion."
+)
 
 m = "models"  # the LTX-2.5 split files, laid out as in the Lightricks/LTX-2.5 repo
 pipeline = ICLoraPipeline(
@@ -152,17 +226,14 @@ with torch.inference_mode():
         images=[],
         video_conditioning=[("face_512.mp4", 1.0)],
     )
-# result.video: float RGB frames in [0, 1]
+    video = torch.cat([chunk.float().cpu() for chunk in result.video])  # RGB frames in [0, 1]
+
+frames = np.ascontiguousarray((video.clamp(0, 1) * 255).round().to(torch.uint8).numpy()[..., ::-1])  # to BGR
+writer = cv2.VideoWriter("restored.mp4", cv2.VideoWriter.fourcc(*"mp4v"), 25.0, (512, 512))
+for frame in frames:
+    writer.write(frame)
+writer.release()
 ```
-
-`CAPTION` is the prompt every training pair used:
-
-```text
-A close-up video of a person's face, restored to sharp, natural, high quality detail with clean skin texture, clear eyes and teeth, keeping the same identity, expression and motion.
-```
-
-The input should look like the training clips: a square crop around one face, resized to 512x512, 49 frames.
-`ltx-face-restore curate` (see [Train your own](#train-your-own)) makes exactly those crops from any video.
 
 ### Recommended settings and hardware
 
