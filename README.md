@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora"><img src="https://img.shields.io/badge/Model-Hugging%20Face-FFD21E?logo=huggingface&logoColor=black" alt="Model on Hugging Face"></a>
-  <a href="https://huggingface.co/datasets/JonathanColetti/ltx-face-restore-pairs"><img src="https://img.shields.io/badge/Dataset-1%2C923%20CC%20BY%20clips-FFD21E?logo=huggingface&logoColor=black" alt="Dataset on Hugging Face"></a>
+  <a href="https://huggingface.co/datasets/JonathanColetti/ltx-face-restore-pairs"><img src="https://img.shields.io/badge/Dataset-1%2C845%20CC%20BY%20clips-FFD21E?logo=huggingface&logoColor=black" alt="Dataset on Hugging Face"></a>
   <a href="comfyui/ltx-2.5-face-restore.json"><img src="https://img.shields.io/badge/ComfyUI-workflow-2E6BE6" alt="ComfyUI workflow"></a>
   <a href="https://github.com/Lightricks/LTX-2"><img src="https://img.shields.io/badge/LTX--2.5-IC--LoRA-7B3FE4" alt="LTX-2.5 IC-LoRA"></a>
   <a href="https://github.com/JonathanColetti/ltx-face-restore/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/JonathanColetti/ltx-face-restore/ci.yml?branch=main&label=tests&logo=github" alt="Tests"></a>
@@ -37,6 +37,7 @@
 ## Contents
 
 - [Highlights](#highlights)
+  - [How is this different from Lightricks Restore?](#how-is-this-different-from-lightricks-restore)
 - [Quick start: restore a video](#quick-start-restore-a-video)
   - [Restore a whole video](#restore-a-whole-video)
   - [ComfyUI](#comfyui)
@@ -65,6 +66,23 @@
   Community License.
 - **Reproducible.** Data build, filters, training and evaluation are scripted, with seeds, pinned commits and logs
   for every step.
+
+### How is this different from Lightricks Restore?
+
+[Lightricks Restore](https://huggingface.co/Lightricks/LTX-2.5-22b-IC-LoRA-Restore) is the closest official
+IC-LoRA. It is a general tool for old film. This one is a specialist for modern faces.
+
+| | Lightricks Restore | This LoRA |
+| --- | --- | --- |
+| Made for | black and white archive film | modern face video: phones, webcams, YouTube, video calls |
+| Damage it fixes | film grain, scratches, fading, and it adds colour | compression (H.264, JPEG), downscaling, blur, sensor noise |
+| Trained on | 151 archive film pairs | 1,729 face closeups, 2 degraded copies of each |
+| Colour | changes it, since it was trained to colourise | keeps the original colour |
+| Faces | its card warns they "can read slightly beautified" | identity stays at or above the input |
+| LPIPS on our 40 test clips, lower is better | 0.150 | **0.114** |
+
+For black and white or archive film, use Restore. The test clips use the kind of damage this LoRA was trained on,
+which favours it. See [Results](#results).
 
 ## Quick start: restore a video
 
