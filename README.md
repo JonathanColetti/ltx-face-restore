@@ -23,6 +23,8 @@
 
 ## News
 
+- **23 Dec 2026** Public release: the code, the [LoRA](https://huggingface.co/JonathanColetti/ltx-face-restore-ic-lora)
+  and the [dataset](https://huggingface.co/datasets/JonathanColetti/ltx-face-restore-pairs) are now open to everyone.
 - **23 Dec 2026** v0.2: retrained after an [audit of the dataset](results/dataset-audit) found 78 clips that showed
   footage the uploader did not film. Those clips are gone from the dataset and from training. Scores are about the
   same as v0.1. See [results/v0.2](results/v0.2).
@@ -686,7 +688,7 @@ outputs, and those logs are uploaded with the dataset and the model.
 
 ### Releasing the dataset
 
-- **Already on Hugging Face** (private for now): the clips, `manifest.jsonl` (video IDs, frame ranges, crop boxes),
+- **On Hugging Face:** the clips, `manifest.jsonl` (video IDs, frame ranges, crop boxes),
   `CREDITS.md` and build logs, so anyone can also rebuild the clips themselves.
 - **CC BY** allows sharing the processed clips with credit. Removal requests go through an issue.
 - **Our own recordings** are shared only when the person ticked the dataset box on their release form.
@@ -697,14 +699,14 @@ outputs, and those logs are uploaded with the dataset and the model.
 - [x] Face curation with license checks, dataset build, quality filters and splits by channel
 - [x] First training run, compared with Lightricks Restore and a model trained on VFHQ
 - [x] Dataset audit for reuploaded footage, and v0.2 retrained without it
-- [x] Weights, logs and dataset on Hugging Face (private repos for now)
+- [x] Weights, logs and dataset on Hugging Face
 - [x] Test the LoRA in the Lightricks ComfyUI workflow (A100 and RTX 4090)
 - [x] A ComfyUI workflow with these settings already applied
 - [x] A `restore` command for whole videos, tested on an A100
 - [ ] Evaluation on real (not synthetic) low quality footage, and on more test channels
 - [x] `--scale` to enlarge low resolution video, so the restored face keeps its detail
 - [ ] More than one face per shot
-- [ ] Public release
+- [x] Public release
 
 ## Development
 
