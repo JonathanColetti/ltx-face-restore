@@ -43,6 +43,11 @@ def _build_parser() -> argparse.ArgumentParser:
     res.add_argument("--seed", type=int, default=0)
     res.add_argument("--overlap", type=int, default=8, help="frames shared by consecutive 49-frame windows")
     res.add_argument("--crop-scale", type=float, default=2.0, help="crop side as a multiple of the face size")
+    res.add_argument(
+        "--scale",
+        default="1",
+        help="enlarge the output, e.g. 2; auto brings the face up to the 512 px the model works at (at most 4x)",
+    )
     res.add_argument("--offload", default="cpu", help="LTX offload mode; cpu is what was tested")
     res.add_argument("--caption", default=DEFAULT_CAPTION, help="prompt; the training caption by default")
     res.add_argument("--detector-model", type=Path, help="YuNet .onnx; downloaded to the cache when omitted")
@@ -76,7 +81,8 @@ def _build_parser() -> argparse.ArgumentParser:
 def _restore(args: argparse.Namespace) -> None:
     if not args.show_crops and (args.models is None or args.lora is None):
         raise SystemExit("restore needs --models and --lora (or --show-crops to preview the crops)")
-    config = RestoreConfig(overlap=args.overlap, crop_scale=args.crop_scale)
+    scale = None if args.scale == "auto" else float(args.scale)
+    config = RestoreConfig(overlap=args.overlap, crop_scale=args.crop_scale, scale=scale)
     detector = YuNetDetector(ensure_yunet_model(args.detector_model))
     restorer = None
     if not args.show_crops:

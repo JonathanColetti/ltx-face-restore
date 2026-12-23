@@ -2,8 +2,9 @@
 
 build     place held-out test clips in 1280x720 frames, each played forwards then backwards so a shot spans
           three 49-frame windows, with a cut between shots. Writes degraded.mp4, clean.mp4, meta.json and a
-          pairs subset for evaluate.py.
+          pairs subset for evaluate.py. With --shrink 2 the degraded video is written at half size, for --scale.
 extract   cut the first 49 frames of each placed clip back out of a restored video, for evaluate.py --outputs.
+enlarge   resize a video by a factor with Lanczos, the way `restore --scale` enlarges the frame.
 finevideo pick the first talking-face video in a FineVideo shard and trim it.
 stack     put two videos side by side.
 """
@@ -61,6 +62,9 @@ def build(args: argparse.Namespace) -> None:
         degraded += place(list(iter_frames(args.pairs / pair["reference_video"]))[:FRAMES])
         clean += place(list(iter_frames(args.pairs / pair["video"]))[:FRAMES])
         meta.append({"clip": pair["video"], "start": start, "end": len(degraded), "x": X0, "y": Y0, "size": SIZE})
+    if args.shrink != 1:
+        small = (int(WIDTH / args.shrink) // 2 * 2, int(HEIGHT / args.shrink) // 2 * 2)
+        degraded = [np.asarray(cv2.resize(f, small, interpolation=cv2.INTER_AREA), dtype=np.uint8) for f in degraded]
     write_video(args.out / "degraded.mp4", degraded, args.fps, crf=4)
     write_video(args.out / "clean.mp4", clean, args.fps, crf=4)
     (args.out / "meta.json").write_text(json.dumps(meta, indent=2))
@@ -82,6 +86,16 @@ def extract(args: argparse.Namespace) -> None:
         x, y, size = shot["x"], shot["y"], shot["size"]
         region = [f[y : y + size, x : x + size] for f in frames[shot["start"] : shot["start"] + FRAMES]]
         write_video(args.out / Path(shot["clip"]).name, region, args.fps, crf=4)
+
+
+def enlarge(args: argparse.Namespace) -> None:
+    first = next(iter_frames(args.video))
+    size = (int(first.shape[1] * args.factor) // 2 * 2, int(first.shape[0] * args.factor) // 2 * 2)
+    frames = (
+        np.asarray(cv2.resize(f, size, interpolation=cv2.INTER_LANCZOS4), dtype=np.uint8)
+        for f in iter_frames(args.video)
+    )
+    write_video(args.out, frames, video_fps(args.video) or 25.0, crf=4)
 
 
 def finevideo(args: argparse.Namespace) -> None:
@@ -130,11 +144,16 @@ def main() -> None:
     b.add_argument("--out", type=Path, required=True)
     b.add_argument("--clips", type=int, default=4)
     b.add_argument("--fps", type=float, default=25.0)
+    b.add_argument("--shrink", type=float, default=1.0, help="write degraded.mp4 this many times smaller")
     e = commands.add_parser("extract")
     e.add_argument("--video", type=Path, required=True)
     e.add_argument("--meta", type=Path, required=True)
     e.add_argument("--out", type=Path, required=True)
     e.add_argument("--fps", type=float, default=25.0)
+    g = commands.add_parser("enlarge")
+    g.add_argument("video", type=Path)
+    g.add_argument("factor", type=float)
+    g.add_argument("out", type=Path)
     f = commands.add_parser("finevideo")
     f.add_argument("--shard", type=Path, required=True)
     f.add_argument("--out", type=Path, required=True)
@@ -145,7 +164,7 @@ def main() -> None:
     s.add_argument("right", type=Path)
     s.add_argument("out", type=Path)
     args = parser.parse_args()
-    {"build": build, "extract": extract, "finevideo": finevideo, "stack": stack}[args.command](args)
+    {"build": build, "extract": extract, "enlarge": enlarge, "finevideo": finevideo, "stack": stack}[args.command](args)
 
 
 if __name__ == "__main__":

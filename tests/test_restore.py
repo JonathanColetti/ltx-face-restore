@@ -13,15 +13,19 @@ from ltx_face_restore.frames import Frame
 from ltx_face_restore.restore import (
     Crop,
     RestoreConfig,
+    Shot,
     blend_windows,
     crops_for,
     cut_crop,
     feather_mask,
+    output_size,
     pad_window,
     paste,
+    pick_scale,
     plan_shots,
     plan_windows,
     restore_video,
+    scale_crop,
     scan,
     smooth_track,
     track,
@@ -219,3 +223,50 @@ def test_restore_video_keeps_the_audio(tmp_path: Path) -> None:
 def test_restore_needs_models_unless_showing_crops(tmp_path: Path) -> None:
     with pytest.raises(SystemExit, match="--models and --lora"):
         main(["restore", str(tmp_path / "in.mp4"), str(tmp_path / "out.mp4")])
+
+
+def shots_with_side(side: int) -> list[Shot]:
+    return [Shot(0, 3, [Crop(0, 0, side)] * 3), Shot(3, 5, None)]
+
+
+@pytest.mark.parametrize(
+    ("scale", "side", "shape", "expected"),
+    [
+        (1.0, 100, (360, 640), 1.0),
+        (2.0, 100, (360, 640), 2.0),
+        (None, 256, (360, 640), 2.0),  # auto: 512 / 256
+        (None, 600, (1080, 1920), 1.0),  # auto never shrinks
+        (None, 64, (360, 640), 4.0),  # auto stops at max_scale
+        (None, 100, (1080, 1920), 2.0),  # and at a 3840 px output
+        (3.0, 100, (1080, 1920), 2.0),
+    ],
+)
+def test_pick_scale(scale: float | None, side: int, shape: tuple[int, int], expected: float) -> None:
+    config = RestoreConfig(scale=scale)
+    assert pick_scale(shots_with_side(side), shape, config) == pytest.approx(expected)
+
+
+def test_scaled_crops_stay_inside_an_even_output() -> None:
+    size = output_size((361, 641), 1.5)
+    assert size == (540, 960)
+    crop = scale_crop(Crop(500, 300, 60), 1.5, size)
+    assert crop.side % 2 == 0
+    assert crop.x + crop.side <= size[1]
+    assert crop.y + crop.side <= size[0]
+
+
+@pytest.mark.ffmpeg
+def test_restore_video_can_enlarge_the_output(tmp_path: Path) -> None:
+    source = tmp_path / "in.mp4"
+    write_video(source, two_scenes(), fps=25.0, crf=0)
+
+    def black(frames: list[Frame]) -> list[Frame]:
+        return [np.zeros_like(f) for f in frames]
+
+    output = tmp_path / "out.mp4"
+    config = RestoreConfig(size=64, window=9, overlap=2, scale=2.0)
+    restore_video(source, output, FixedDetector([FACE]), black, config)
+    frames = list(iter_frames(output))
+    assert frames[0].shape == (960, 1280, 3)
+    assert frames[0][460, 620].max() < 30  # the face center, at twice the coordinates
+    assert abs(int(frames[0][20, 20, 0]) - 40) < 10  # the background is only enlarged

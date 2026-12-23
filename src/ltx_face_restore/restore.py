@@ -11,6 +11,11 @@
 5. Paste: each restored crop is resized back and blended in with a feathered square mask. The original
    audio is copied over.
 
+With `scale` above 1 the output is larger than the input. The face is restored at `size` pixels as always and
+pasted back at the larger size, so less of its new detail is lost; the rest of the frame is enlarged with Lanczos
+resizing. `scale=None` picks the factor that brings the median face crop up to `size`, at most `max_scale`, with
+the output no larger than `max_output_side` either way.
+
 The model sits behind `Restorer`, a function from `window` crops to `window` restored crops, so everything
 else here runs and is tested without a GPU.
 """
@@ -49,6 +54,9 @@ class RestoreConfig:
     feather: float = 0.12
     cut_threshold: float = 27.0
     crf: int = 16
+    scale: float | None = 1.0  # None picks it from the face size
+    max_scale: float = 4.0
+    max_output_side: int = 3840
 
 
 @dataclass(frozen=True)
@@ -237,6 +245,38 @@ def paste(frame: Frame, face: Frame, crop: Crop, mask: npt.NDArray[np.float32]) 
     return out
 
 
+def pick_scale(shots: list[Shot], shape: tuple[int, int], config: RestoreConfig) -> float:
+    """The output scale: as asked, or enough to bring the median face crop up to `size`, within the limits."""
+    sides = [c.side for s in shots for c in s.crops or []]
+    if config.scale is not None:
+        wanted = config.scale
+    elif sides:
+        wanted = min(max(config.size / float(np.median(sides)), 1.0), config.max_scale)
+    else:
+        wanted = 1.0
+    if wanted <= 0:
+        raise ValueError(f"scale must be positive, got {wanted}")
+    limit = config.max_output_side / max(shape)
+    if wanted > limit:
+        logger.warning("scale %.2f would exceed %d px, using %.2f", wanted, config.max_output_side, limit)
+    return min(wanted, limit)
+
+
+def output_size(shape: tuple[int, int], scale: float) -> tuple[int, int]:
+    """(height, width) of the output, even for yuv420p."""
+    height, width = shape
+    return int(height * scale) // 2 * 2, int(width * scale) // 2 * 2
+
+
+def scale_crop(crop: Crop, scale: float, size: tuple[int, int]) -> Crop:
+    """The crop in output pixels, kept inside a frame of `size` (height, width)."""
+    height, width = size
+    side = min(int(crop.side * scale) // 2 * 2, height, width)
+    x = min(round(crop.x * scale), width - side)
+    y = min(round(crop.y * scale), height - side)
+    return Crop(x, y, side)
+
+
 def draw_crop(frame: Frame, crop: Crop) -> Frame:
     out = frame.copy()
     thickness = max(2, crop.side // 100)
@@ -281,6 +321,17 @@ def restore_video(
     logger.info("%d frames, %d shots, %d with a face to restore", len(detections), len(shots), len(faces))
     fps = video_fps(source) or 25.0
     mask_cache: dict[int, npt.NDArray[np.float32]] = {}
+    shape = (first.shape[0], first.shape[1])
+    scale = pick_scale(shots, shape, config)
+    out_size = output_size(shape, scale) if scale != 1.0 else shape
+    if scale != 1.0:
+        logger.info("output scaled by %.2f to %dx%d", scale, out_size[1], out_size[0])
+
+    def enlarge(frame: Frame) -> Frame:
+        if scale == 1.0:
+            return even_size(frame)
+        resized = cv2.resize(frame, (out_size[1], out_size[0]), interpolation=cv2.INTER_LANCZOS4)
+        return np.asarray(resized, dtype=np.uint8)
 
     with tempfile.TemporaryDirectory() as tmp:
         restored: np.ndarray | None = None
@@ -292,13 +343,16 @@ def restore_video(
             row_of = {frame: row for row, frame in enumerate(sorted(crop_of))}
             for index, frame in enumerate(iter_frames(source)):
                 crop = crop_of.get(index)
+                big = enlarge(frame)
                 if crop is None:
-                    yield even_size(frame)
-                elif restored is None:
-                    yield even_size(draw_crop(frame, crop))
+                    yield big
+                    continue
+                target = scale_crop(crop, scale, (big.shape[0], big.shape[1]))
+                if restored is None:
+                    yield draw_crop(big, target)
                 else:
-                    mask = mask_cache.setdefault(crop.side, feather_mask(crop.side, config.feather))
-                    yield even_size(paste(frame, np.asarray(restored[row_of[index]], dtype=np.uint8), crop, mask))
+                    mask = mask_cache.setdefault(target.side, feather_mask(target.side, config.feather))
+                    yield paste(big, np.asarray(restored[row_of[index]], dtype=np.uint8), target, mask)
 
         video_only = Path(tmp) / "video.mp4"
         write_video(video_only, frames_out(), fps, crf=config.crf)
