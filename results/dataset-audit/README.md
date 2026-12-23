@@ -1,4 +1,4 @@
-# Dataset audit: re-uploaded footage
+# Dataset audit: reuploaded footage
 
 The license filter trusts the CC BY label on each YouTube video. A label is only valid if the uploader owns what
 they label, so this audit looked for clips whose face comes from footage someone else filmed. Done on 23 Dec 2026.
@@ -17,7 +17,7 @@ they label, so this audit looked for clips whose face comes from footage someone
 
 ## Result
 
-78 clips from 27 videos on 20 channels show someone else's footage. They are listed with reasons in
+78 clips from 27 videos on 20 channels show footage filmed by someone else. They are listed with reasons in
 [`removals.json`](removals.json).
 
 | Split | Clips | Doubtful | Left |
@@ -32,7 +32,7 @@ they label, so this audit looked for clips whose face comes from footage someone
 | Cinema Nippon | 11 | film footage and interviews with directors |
 | Empressive | 7 | Red Table Talk footage and celebrity photos |
 | Sempose Fitness | 5 | a university basketball press conference |
-| Mixed Ice Media | 5 | other people's Instagram lives and music videos |
+| Mixed Ice Media | 5 | Instagram lives and music videos of other people |
 | Vladimir / Modern Talking | 5 | a 1998 German TV talk show |
 | GlobalGrindTV | 4 | a film press junket interview |
 | Tea & Clickbait | 4 | TV and other footage under cartoon overlays |
@@ -53,8 +53,8 @@ they label, so this audit looked for clips whose face comes from footage someone
   Economic Forum, PMO India and others.
 - **Reaction and commentary channels where every clip shows the host:** Brad Mondo, Philip DeFranco, Willie D Live,
   Kickin it with Ross, Zach Pope, Easy Jokes and others.
-- **PM Canada 23 Archives** (7 clips of Justin Trudeau) looks like the government archive of the former prime
-  minister's channel, but this could not be confirmed.
+- **PM Canada 23 Archives** (7 clips of Justin Trudeau) looks like the government archive of the channel of the former
+  prime minister, but this could not be confirmed.
 
 ## Effect on the published scores
 
